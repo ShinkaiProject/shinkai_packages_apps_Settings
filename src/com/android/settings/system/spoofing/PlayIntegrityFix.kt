@@ -337,7 +337,6 @@ class PlayIntegrityFix : SettingsPreferenceFragment() {
 
     private fun fetchDevicesForChannel(channel: String) {
         ui.fetching = true
-        val canary = channel != PixelDeviceRepository.CHANNEL_BETA
 
         scope.launch {
             try {
@@ -351,21 +350,14 @@ class PlayIntegrityFix : SettingsPreferenceFragment() {
                     return@launch
                 }
 
-                val currentDevice = android.os.SystemProperties.get(MATCH_DEVICE_PROP, "")
-                // The recommended device leads only on Canary, where it is the default.
-                val sortedProfiles = profiles.sortedWith(
-                    compareByDescending<PixelDeviceRepository.PixelProfile> {
-                        canary && it.codename == PixelDeviceRepository.PIF_DEFAULT_CODENAME
-                    }.thenByDescending {
-                        it.device == currentDevice
-                    }.thenBy {
-                        PixelDeviceRepository.PICKER_ORDER.indexOf(it.codename)
-                            .let { idx -> if (idx < 0) Int.MAX_VALUE else idx }
-                    }
-                )
+                // The framework's order (chain kind, own device, freshness), so the
+                // list matches what the auto-refresh would pick.
+                val sortedProfiles = PixelDeviceRepository.sortProfiles(ctx, profiles)
+                val recommended =
+                    PixelDeviceRepository.getDefaultPifCodename(ctx, sortedProfiles)
                 val suggested = suggestedDevices(sortedProfiles, currentInitialSdk())
                 val modelNames = sortedProfiles.map {
-                    val name = if (canary && it.codename == PixelDeviceRepository.PIF_DEFAULT_CODENAME) {
+                    val name = if (it.codename == recommended) {
                         "${it.model} — ${getString(R.string.pif_recommended_suffix)}"
                     } else {
                         it.model
@@ -389,15 +381,12 @@ class PlayIntegrityFix : SettingsPreferenceFragment() {
                     }
                 }
                 // Preselect the device the active config already spoofs if it is on this
-                // channel and still offered; otherwise the recommended one on Canary.
+                // channel and still offered; otherwise the recommended one.
                 val preselectedIndex = sortedProfiles
                     .indexOfFirst { channel == activeChannel() && it.device == activeConfigData["DEVICE"] }
                     .takeIf { it >= 0 }
-                    ?: if (canary) {
-                        sortedProfiles
-                            .indexOfFirst { it.codename == PixelDeviceRepository.PIF_DEFAULT_CODENAME }
-                            .let { if (it < 0) 0 else it }
-                    } else -1
+                    ?: sortedProfiles.indexOfFirst { it.codename == recommended }
+                        .let { if (it < 0) 0 else it }
 
                 pickerProfiles = sortedProfiles
                 ui.dialog = PifDialog.DevicePicker(
@@ -538,7 +527,6 @@ class PlayIntegrityFix : SettingsPreferenceFragment() {
         private const val VELVET_PACKAGE            = "com.google.android.googlequicksearchbox"
         private const val PIF_ENABLED_KEY = "spoof_pif_enabled"
         internal const val LAST_AUTO_FETCH_KEY = "spoof_pif_last_auto_fetch"
-        private const val MATCH_DEVICE_PROP = "ro.custom.device"
 
         /** Rows of the [PifDialog.Channel] picker, in order. */
         private val CHANNELS = listOf(
