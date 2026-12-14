@@ -528,6 +528,7 @@
     <string name="pif_android_version">Android %1$d</string>
     <string name="pif_android_version_qpr">Android %1$d QPR%2$d</string>
     <string name="pif_stable_build">Stable build</string>
+    <string name="spoof_choice_select">Select</string>
     <string name="pif_invalid_fingerprint">Invalid fingerprint format</string>
     <string name="pif_no_config">No configuration loaded</string>
     <string name="pif_no_devices_found">No devices found</string>
