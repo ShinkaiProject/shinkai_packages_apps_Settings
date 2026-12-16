@@ -12236,6 +12236,22 @@
     <string name="double_tap_power_wallet_action_title">Wallet</string>
     <!-- Setting summary to describe double tap power button will open wallet. [CHAR LIMIT=NONE] -->
     <string name="double_tap_power_wallet_action_summary">Open Wallet</string>
+    <!-- Double Tap Power Gesture flashlight toggle action title [CHAR_LIMIT=60] -->
+    <string name="double_tap_power_flashlight_action_title">Flashlight</string>
+    <!-- Setting summary to describe double tap power button will toggle flashlight. [CHAR LIMIT=NONE] -->
+    <string name="double_tap_power_flashlight_action_summary">Toggle flashlight</string>
+    <!-- Double Tap Power Gesture custom app launch action title [CHAR_LIMIT=60] -->
+    <string name="double_tap_power_custom_app_action_title">Custom app</string>
+    <!-- Setting summary to describe double tap power button will open a custom app. [CHAR LIMIT=NONE] -->
+    <string name="double_tap_power_custom_app_action_summary">Open <xliff:g id="app_name" example="Calculator">%1$s</xliff:g></string>
+    <!-- Summary when no custom app is selected yet [CHAR LIMIT=NONE] -->
+    <string name="double_tap_power_custom_app_none_summary">No app selected</string>
+    <!-- Dialog title to pick a custom app for double tap power gesture [CHAR LIMIT=60] -->
+    <string name="double_tap_power_custom_app_picker_title">Select app</string>
+    <!-- Search keyword for double tap power button gesture flashlight action [CHAR LIMIT=NONE] -->
+    <string name="keywords_double_tap_power_flashlight_action">flashlight, torch, light</string>
+    <!-- Search keyword for double tap power button gesture custom app action [CHAR LIMIT=NONE] -->
+    <string name="keywords_double_tap_power_custom_app_action">app, shortcut, launch, custom</string>
     <!-- Title text for tip suggesting user to modify lockscreen shortcut. [CHAR LIMIT=100] -->
     <string name="double_tap_power_lockscreen_shortcut_tip_title">Change lock screen shortcut?</string>
     <!-- Description text for tip suggesting user to modify lockscreen shortcut. [CHAR LIMIT=200]-->

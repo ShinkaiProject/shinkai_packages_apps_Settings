@@ -19,11 +19,15 @@ package com.android.settings.gestures;
 import android.app.settings.SettingsEnums;
 import android.content.ContentResolver;
 import android.content.Context;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageManager;
 import android.database.ContentObserver;
 import android.net.Uri;
 import android.provider.Settings;
+import android.text.TextUtils;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import com.android.internal.R;
 import com.android.settings.overlay.FeatureFactory;
@@ -56,8 +60,17 @@ final class DoubleTapPowerSettingsUtils {
     static final Uri DOUBLE_TAP_POWER_BUTTON_GESTURE_TARGET_ACTION_URI =
             Settings.Secure.getUriFor(DOUBLE_TAP_POWER_BUTTON_GESTURE_TARGET_ACTION);
 
-    private static final int DOUBLE_TAP_POWER_BUTTON_CAMERA_LAUNCH_VALUE = 0;
-    private static final int DOUBLE_TAP_POWER_BUTTON_WALLET_LAUNCH_VALUE = 1;
+    /** Setting storing the custom app package name for double tap power button gesture. */
+    private static final String DOUBLE_TAP_POWER_BUTTON_GESTURE_CUSTOM_APP =
+            Settings.Secure.DOUBLE_TAP_POWER_BUTTON_GESTURE_CUSTOM_APP;
+
+    static final Uri DOUBLE_TAP_POWER_BUTTON_GESTURE_CUSTOM_APP_URI =
+            Settings.Secure.getUriFor(DOUBLE_TAP_POWER_BUTTON_GESTURE_CUSTOM_APP);
+
+    static final int DOUBLE_TAP_POWER_BUTTON_CAMERA_LAUNCH_VALUE = 0;
+    static final int DOUBLE_TAP_POWER_BUTTON_WALLET_LAUNCH_VALUE = 1;
+    static final int DOUBLE_TAP_POWER_BUTTON_FLASHLIGHT_VALUE = 2;
+    static final int DOUBLE_TAP_POWER_BUTTON_CUSTOM_APP_VALUE = 3;
 
     static final int ON = 1;
     static final int OFF = 0;
@@ -102,6 +115,16 @@ final class DoubleTapPowerSettingsUtils {
                 enable ? ON : OFF);
     }
 
+    public static int getDoubleTapPowerButtonGestureAction(@NonNull Context context) {
+        return Settings.Secure.getInt(
+                context.getContentResolver(),
+                DOUBLE_TAP_POWER_BUTTON_GESTURE_TARGET_ACTION,
+                context.getResources()
+                        .getInteger(
+                                com.android.internal.R.integer
+                                        .config_doubleTapPowerGestureMultiTargetDefaultAction));
+    }
+
     /**
      * @param context App context
      * @return true if double tap on the power button gesture for camera launch is currently
@@ -109,14 +132,41 @@ final class DoubleTapPowerSettingsUtils {
      */
     public static boolean isDoubleTapPowerButtonGestureForCameraLaunchEnabled(
             @NonNull Context context) {
-        return Settings.Secure.getInt(
-                context.getContentResolver(),
-                DOUBLE_TAP_POWER_BUTTON_GESTURE_TARGET_ACTION,
-                context.getResources()
-                        .getInteger(
-                                com.android.internal.R.integer
-                                        .config_doubleTapPowerGestureMultiTargetDefaultAction))
+        return getDoubleTapPowerButtonGestureAction(context)
                 == DOUBLE_TAP_POWER_BUTTON_CAMERA_LAUNCH_VALUE;
+    }
+
+    /**
+     * @param context App context
+     * @return true if double tap on the power button gesture for wallet launch is currently
+     * enabled.
+     */
+    public static boolean isDoubleTapPowerButtonGestureForWalletLaunchEnabled(
+            @NonNull Context context) {
+        return getDoubleTapPowerButtonGestureAction(context)
+                == DOUBLE_TAP_POWER_BUTTON_WALLET_LAUNCH_VALUE;
+    }
+
+    /**
+     * @param context App context
+     * @return true if double tap on the power button gesture for flashlight toggle is currently
+     * enabled.
+     */
+    public static boolean isDoubleTapPowerButtonGestureForFlashlightEnabled(
+            @NonNull Context context) {
+        return getDoubleTapPowerButtonGestureAction(context)
+                == DOUBLE_TAP_POWER_BUTTON_FLASHLIGHT_VALUE;
+    }
+
+    /**
+     * @param context App context
+     * @return true if double tap on the power button gesture for custom app launch is currently
+     * enabled.
+     */
+    public static boolean isDoubleTapPowerButtonGestureForCustomAppEnabled(
+            @NonNull Context context) {
+        return getDoubleTapPowerButtonGestureAction(context)
+                == DOUBLE_TAP_POWER_BUTTON_CUSTOM_APP_VALUE;
     }
 
     /**
@@ -152,6 +202,106 @@ final class DoubleTapPowerSettingsUtils {
     }
 
     /**
+     * Sets double tap power button gesture behavior to toggle flashlight.
+     *
+     * @param context App context
+     * @return {@code true} if the setting is updated.
+     */
+    public static boolean setDoubleTapPowerButtonForFlashlight(@NonNull Context context) {
+        getMetricsFeatureProvider().action(
+                context, SettingsEnums.ACTION_DOUBLE_TAP_POWER_BUTTON_BEHAVIOR,
+                DOUBLE_TAP_POWER_BUTTON_FLASHLIGHT_VALUE);
+        return Settings.Secure.putInt(
+                context.getContentResolver(),
+                DOUBLE_TAP_POWER_BUTTON_GESTURE_TARGET_ACTION,
+                DOUBLE_TAP_POWER_BUTTON_FLASHLIGHT_VALUE);
+    }
+
+    /**
+     * Sets double tap power button gesture behavior to launch a custom app.
+     *
+     * @param context App context
+     * @return {@code true} if the setting is updated.
+     */
+    public static boolean setDoubleTapPowerButtonForCustomApp(@NonNull Context context) {
+        getMetricsFeatureProvider().action(
+                context, SettingsEnums.ACTION_DOUBLE_TAP_POWER_BUTTON_BEHAVIOR,
+                DOUBLE_TAP_POWER_BUTTON_CUSTOM_APP_VALUE);
+        return Settings.Secure.putInt(
+                context.getContentResolver(),
+                DOUBLE_TAP_POWER_BUTTON_GESTURE_TARGET_ACTION,
+                DOUBLE_TAP_POWER_BUTTON_CUSTOM_APP_VALUE);
+    }
+
+    /**
+     * Gets the selected custom app package name for double tap power button gesture.
+     */
+    @Nullable
+    public static String getCustomAppPackage(@NonNull Context context) {
+        return Settings.Secure.getString(
+                context.getContentResolver(),
+                DOUBLE_TAP_POWER_BUTTON_GESTURE_CUSTOM_APP);
+    }
+
+    /**
+     * Sets the custom app package name for double tap power button gesture.
+     */
+    public static boolean setCustomAppPackage(
+            @NonNull Context context, @Nullable String packageName) {
+        return Settings.Secure.putString(
+                context.getContentResolver(),
+                DOUBLE_TAP_POWER_BUTTON_GESTURE_CUSTOM_APP,
+                packageName != null ? packageName : "");
+    }
+
+    /**
+     * Resolves the human-readable label for the selected custom app, or {@code null} if unset
+     * or no longer installed.
+     */
+    @Nullable
+    public static CharSequence getCustomAppLabel(@NonNull Context context) {
+        final String pkg = getCustomAppPackage(context);
+        if (TextUtils.isEmpty(pkg)) {
+            return null;
+        }
+        try {
+            final PackageManager pm = context.getPackageManager();
+            final ApplicationInfo appInfo = pm.getApplicationInfo(pkg, 0);
+            return pm.getApplicationLabel(appInfo);
+        } catch (PackageManager.NameNotFoundException e) {
+            return null;
+        }
+    }
+
+    /**
+     * Returns the localized summary text for the currently selected double tap power action.
+     */
+    @NonNull
+    public static CharSequence getSelectedActionSummary(@NonNull Context context) {
+        switch (getDoubleTapPowerButtonGestureAction(context)) {
+            case DOUBLE_TAP_POWER_BUTTON_WALLET_LAUNCH_VALUE:
+                return context.getText(
+                        com.android.settings.R.string.double_tap_power_wallet_action_summary);
+            case DOUBLE_TAP_POWER_BUTTON_FLASHLIGHT_VALUE:
+                return context.getText(
+                        com.android.settings.R.string.double_tap_power_flashlight_action_summary);
+            case DOUBLE_TAP_POWER_BUTTON_CUSTOM_APP_VALUE:
+                final CharSequence appLabel = getCustomAppLabel(context);
+                if (!TextUtils.isEmpty(appLabel)) {
+                    return context.getString(
+                            com.android.settings.R.string.double_tap_power_custom_app_action_summary,
+                            appLabel);
+                }
+                return context.getText(
+                        com.android.settings.R.string.double_tap_power_custom_app_action_title);
+            case DOUBLE_TAP_POWER_BUTTON_CAMERA_LAUNCH_VALUE:
+            default:
+                return context.getText(
+                        com.android.settings.R.string.double_tap_power_camera_action_summary);
+        }
+    }
+
+    /**
      * Registers observer for settings state.
      *
      * @param observer Settings Content Observer
@@ -163,6 +313,8 @@ final class DoubleTapPowerSettingsUtils {
                 DOUBLE_TAP_POWER_BUTTON_GESTURE_ENABLED_URI, true, observer);
         resolver.registerContentObserver(
                 DOUBLE_TAP_POWER_BUTTON_GESTURE_TARGET_ACTION_URI, true, observer);
+        resolver.registerContentObserver(
+                DOUBLE_TAP_POWER_BUTTON_GESTURE_CUSTOM_APP_URI, true, observer);
     }
 
     /** Unregisters observer. */

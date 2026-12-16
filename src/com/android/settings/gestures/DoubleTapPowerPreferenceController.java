@@ -95,10 +95,7 @@ public class DoubleTapPowerPreferenceController extends BasePreferenceController
             final CharSequence onString =
                     mContext.getText(com.android.settings.R.string.gesture_setting_on);
             final CharSequence actionString =
-                    DoubleTapPowerSettingsUtils.isDoubleTapPowerButtonGestureForCameraLaunchEnabled(
-                            mContext)
-                            ? mContext.getText(R.string.double_tap_power_camera_action_summary)
-                            : mContext.getText(R.string.double_tap_power_wallet_action_summary);
+                    DoubleTapPowerSettingsUtils.getSelectedActionSummary(mContext);
             return mContext.getString(R.string.double_tap_power_summary, onString, actionString);
         }
         return mContext.getText(com.android.settings.R.string.gesture_setting_off);

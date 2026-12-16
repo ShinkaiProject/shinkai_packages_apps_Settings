@@ -82,10 +82,12 @@ class DoubleTapPowerApiFirstScreen :
                                     .config_doubleTapPowerGestureMultiTargetDefaultAction
                             ),
                         )
-                    if (launchApp == CAMERA_LAUNCH_VALUE) {
-                        PowerButtonLaunchApp.CAMERA
-                    } else {
-                        PowerButtonLaunchApp.WALLET
+                    when (launchApp) {
+                        CAMERA_LAUNCH_VALUE -> PowerButtonLaunchApp.CAMERA
+                        WALLET_LAUNCH_VALUE -> PowerButtonLaunchApp.WALLET
+                        FLASHLIGHT_VALUE -> PowerButtonLaunchApp.FLASHLIGHT
+                        CUSTOM_APP_VALUE -> PowerButtonLaunchApp.CUSTOM_APP
+                        else -> PowerButtonLaunchApp.CAMERA
                     }
                 }
             }
@@ -115,10 +117,11 @@ class DoubleTapPowerApiFirstScreen :
                 }
                 execute { value ->
                     val launchApp =
-                        if (value == PowerButtonLaunchApp.CAMERA) {
-                            CAMERA_LAUNCH_VALUE
-                        } else {
-                            WALLET_LAUNCH_VALUE
+                        when (value) {
+                            PowerButtonLaunchApp.CAMERA -> CAMERA_LAUNCH_VALUE
+                            PowerButtonLaunchApp.WALLET -> WALLET_LAUNCH_VALUE
+                            PowerButtonLaunchApp.FLASHLIGHT -> FLASHLIGHT_VALUE
+                            PowerButtonLaunchApp.CUSTOM_APP -> CUSTOM_APP_VALUE
                         }
                     Settings.Secure.putInt(
                         context.contentResolver,
@@ -136,6 +139,8 @@ class DoubleTapPowerApiFirstScreen :
 
         internal const val CAMERA_LAUNCH_VALUE = 0
         internal const val WALLET_LAUNCH_VALUE = 1
+        internal const val FLASHLIGHT_VALUE = 2
+        internal const val CUSTOM_APP_VALUE = 3
     }
 }
 
@@ -155,5 +160,13 @@ internal enum class PowerButtonLaunchApp(override val asApiValue: Int, override 
     WALLET(
         DoubleTapPowerApiFirstScreen.WALLET_LAUNCH_VALUE,
         R.string.double_tap_power_wallet_action_title,
+    ),
+    FLASHLIGHT(
+        DoubleTapPowerApiFirstScreen.FLASHLIGHT_VALUE,
+        R.string.double_tap_power_flashlight_action_title,
+    ),
+    CUSTOM_APP(
+        DoubleTapPowerApiFirstScreen.CUSTOM_APP_VALUE,
+        R.string.double_tap_power_custom_app_action_title,
     ),
 }

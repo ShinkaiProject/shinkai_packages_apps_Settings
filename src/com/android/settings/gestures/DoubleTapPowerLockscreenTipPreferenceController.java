@@ -214,10 +214,16 @@ public class DoubleTapPowerLockscreenTipPreferenceController extends BasePrefere
     @Nullable
     private static Pair<String, String> getTargetActionIfLockScreenShortcut(
             @NonNull Context context) {
-        String currentTargetActionName =
-                DoubleTapPowerSettingsUtils
-                        .isDoubleTapPowerButtonGestureForCameraLaunchEnabled(context)
-                ? CAMERA_KEYGUARD_QUICK_AFFORDANCE_NAME : WALLET_KEYGUARD_QUICK_AFFORDANCE_NAME;
+        final String currentTargetActionName;
+        if (DoubleTapPowerSettingsUtils
+                .isDoubleTapPowerButtonGestureForCameraLaunchEnabled(context)) {
+            currentTargetActionName = CAMERA_KEYGUARD_QUICK_AFFORDANCE_NAME;
+        } else if (DoubleTapPowerSettingsUtils
+                .isDoubleTapPowerButtonGestureForWalletLaunchEnabled(context)) {
+            currentTargetActionName = WALLET_KEYGUARD_QUICK_AFFORDANCE_NAME;
+        } else {
+            return null;
+        }
         Log.i(TAG, "Current target action name " + currentTargetActionName);
         try (Cursor cursor = context.getContentResolver().query(
                 KEYGUARD_QUICK_AFFORDANCE_SELECTIONS_URI,

@@ -19,6 +19,7 @@ package com.android.settings.gestures
 import android.app.settings.SettingsEnums
 import android.content.Context
 import android.provider.Settings.Secure.DOUBLE_TAP_POWER_BUTTON_GESTURE
+import android.provider.Settings.Secure.DOUBLE_TAP_POWER_BUTTON_GESTURE_CUSTOM_APP
 import android.provider.Settings.Secure.DOUBLE_TAP_POWER_BUTTON_GESTURE_ENABLED
 import android.service.quickaccesswallet.Flags.launchWalletOptionOnPowerDoubleTap
 import androidx.fragment.app.Fragment
@@ -62,6 +63,7 @@ open class DoubleTapPowerScreen(context: Context) :
             DoubleTapPowerToOpenCameraPreference.KEY,
             DOUBLE_TAP_POWER_BUTTON_GESTURE_ENABLED,
             DOUBLE_TAP_POWER_BUTTON_GESTURE,
+            DOUBLE_TAP_POWER_BUTTON_GESTURE_CUSTOM_APP,
         )
 
     override val key: String
@@ -114,14 +116,7 @@ open class DoubleTapPowerScreen(context: Context) :
             DoubleTapPowerSettingsUtils.isDoubleTapPowerButtonGestureEnabled(context) -> {
                 val onString: CharSequence = context.getText(R.string.gesture_setting_on)
                 val actionString: CharSequence =
-                    if (
-                        DoubleTapPowerSettingsUtils
-                            .isDoubleTapPowerButtonGestureForCameraLaunchEnabled(context)
-                    ) {
-                        context.getText(R.string.double_tap_power_camera_action_summary)
-                    } else {
-                        context.getText(R.string.double_tap_power_wallet_action_summary)
-                    }
+                    DoubleTapPowerSettingsUtils.getSelectedActionSummary(context)
                 context.getString(R.string.double_tap_power_summary, onString, actionString)
             }
             else -> context.getText(R.string.gesture_setting_off)

@@ -76,10 +76,10 @@ public class DoubleTapPowerIllustrationPreferenceController extends BasePreferen
         ((IllustrationPreference) preference)
                 .setLottieAnimationResId(
                         DoubleTapPowerSettingsUtils
-                                .isDoubleTapPowerButtonGestureForCameraLaunchEnabled(
+                                .isDoubleTapPowerButtonGestureForWalletLaunchEnabled(
                                         mContext)
-                                ? R.raw.gesture_double_tap_power_for_camera_lottie
-                                : R.raw.gesture_double_tap_power_for_wallet_lottie);
+                                ? R.raw.gesture_double_tap_power_for_wallet_lottie
+                                : R.raw.gesture_double_tap_power_for_camera_lottie);
     }
 
     @Override
