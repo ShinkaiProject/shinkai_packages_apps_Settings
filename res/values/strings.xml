@@ -3465,6 +3465,10 @@
     <string name="doze_title">Wake screen for notifications</string>
     <!-- [CHAR LIMIT=NONE] Ambient display screen, summary for setting to change whether the ambient display feature is triggered for new incoming notifications. -->
     <string name="doze_summary">When screen is dark, it turns on for new notifications</string>
+    <!-- Title for setting to disable Quick Settings on secure lock screen [CHAR LIMIT=60] -->
+    <string name="secure_lockscreen_qs_disabled_title">Disable Quick Settings on secure lock screen</string>
+    <!-- Summary for setting to disable Quick Settings on secure lock screen [CHAR LIMIT=NONE] -->
+    <string name="secure_lockscreen_qs_disabled_summary">Disable Quick Settings tiles while the device is locked with a PIN, pattern, or password</string>
     <!-- [CHAR LIMIT=30] Display settings screen, setting option name to change whether the always-on ambient display feature is enabled. -->
     <string name="doze_always_on_title2">Always-on display</string>
     <!-- [CHAR LIMIT=NONE] Display settings screen, setting description for the always-on ambient display feature. -->
