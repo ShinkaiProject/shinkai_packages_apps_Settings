@@ -3473,6 +3473,11 @@
     <string name="pocket_mode_title">Pocket mode</string>
     <!-- Summary for pocket mode setting [CHAR LIMIT=NONE] -->
     <string name="pocket_mode_summary">Prevent accidental touches on the lock screen when the device is in your pocket</string>
+
+    <!-- Now Playing settings strings -->
+    <string name="now_playing_title">Now Playing</string>
+    <string name="now_playing_main_switch_title">Identify songs playing nearby</string>
+    <string name="keywords_now_playing">now playing, music, song, recognize, shazam, identify, spotify, apple music, youtube music</string>
     <!-- [CHAR LIMIT=30] Display settings screen, setting option name to change whether the always-on ambient display feature is enabled. -->
     <string name="doze_always_on_title2">Always-on display</string>
     <!-- [CHAR LIMIT=NONE] Display settings screen, setting description for the always-on ambient display feature. -->
