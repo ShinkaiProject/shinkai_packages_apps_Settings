@@ -3491,8 +3491,9 @@
     <string name="now_playing_clear_history_title">Clear history</string>
     <string name="now_playing_onboarding_title">Discover more with the new Now Playing</string>
     <string name="now_playing_onboarding_subtitle">Now you can learn about songs and artists, connect your favorite music service, and more</string>
-    <string name="now_playing_onboarding_info">Now Playing identifies songs playing nearby when you tap to listen or automatically on the lock screen, and saves them to your song history.</string>
+    <string name="now_playing_onboarding_info">Now Playing automatically identifies songs playing nearby. When you tap to identify a song or open Now Playing, your device sends a short audio fingerprint to identify the song, display artwork, and save it to your history. You can turn this off anytime in settings.</string>
     <string name="now_playing_onboarding_button">Turn on the new Now Playing</string>
+    <string name="now_playing_setting_up">Setting up Now Playing\u2026</string>
     <string name="now_playing_tap_prompt">Tap to see what\u2019s playing</string>
     <string name="now_playing_identifying">Identifying song\u2026</string>
     <string name="now_playing_no_match">Couldn\u2019t identify song. Tap to try again</string>

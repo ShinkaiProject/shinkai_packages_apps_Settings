@@ -47,6 +47,8 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
+import android.view.WindowInsets
+import android.view.WindowInsetsController
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -70,6 +72,7 @@ class NowPlayingSettings : InstrumentedFragment() {
 
     private var currentTab = TAB_IDENTIFY
     private var isIdentifying = false
+    private var isSettingUp = false
     private var activeResult: SongHistoryItem? = null
     private var searchQuery = ""
     private var promoDismissed = false
@@ -78,6 +81,8 @@ class NowPlayingSettings : InstrumentedFragment() {
     // Root containers
     private lateinit var rootFrame: FrameLayout
     private lateinit var onboardingContainer: LinearLayout
+    private lateinit var setupContainer: LinearLayout
+    private lateinit var setupSpinner: ScallopedIdentifyButton
     private lateinit var mainContainer: FrameLayout
     private lateinit var identifyContainer: FrameLayout
     private lateinit var identifyIdleLayer: LinearLayout
@@ -90,6 +95,7 @@ class NowPlayingSettings : InstrumentedFragment() {
 
     // Result views
     private lateinit var resultBgImage: ImageView
+    private lateinit var resultContent: LinearLayout
     private lateinit var resultTitleView: TextView
     private lateinit var resultArtistView: TextView
     private lateinit var resultFavButton: ImageView
@@ -112,6 +118,16 @@ class NowPlayingSettings : InstrumentedFragment() {
     private lateinit var navTabHistory: ImageView
     private lateinit var navTabFavorites: ImageView
     private lateinit var quickIdentifyFab: ImageView
+
+    // Saved activity chrome state for clean restoration
+    private var savedAppBarVisibility: Int? = null
+    private var savedActionBarVisibility: Int? = null
+    private var savedContentParentFits: Boolean? = null
+    private var savedStatusBarColor: Int? = null
+    private var savedNavBarColor: Int? = null
+    private var savedSystemBarAppearance: Int? = null
+    private var currentTopInset = 0
+    private var currentBottomInset = 0
 
     // Theme palette
     private var isDarkTheme = false
@@ -219,10 +235,18 @@ class NowPlayingSettings : InstrumentedFragment() {
             }
 
         onboardingContainer = buildOnboardingView(ctx)
+        setupContainer = buildSetupView(ctx)
         mainContainer = buildMainView(ctx)
 
         rootFrame.addView(
             onboardingContainer,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            ),
+        )
+        rootFrame.addView(
+            setupContainer,
             FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -236,6 +260,14 @@ class NowPlayingSettings : InstrumentedFragment() {
             ),
         )
 
+        rootFrame.setOnApplyWindowInsetsListener { _, insets ->
+            val sysBars = insets.getInsets(WindowInsets.Type.systemBars())
+            currentTopInset = sysBars.top
+            currentBottomInset = sysBars.bottom
+            applySystemBarInsets()
+            insets
+        }
+
         reloadHistoryAndRefresh()
         updateScreenVisibility()
         return rootFrame
@@ -243,6 +275,7 @@ class NowPlayingSettings : InstrumentedFragment() {
 
     override fun onStart() {
         super.onStart()
+        enterFullScreenChrome()
         val ctx = requireContext()
         ctx.contentResolver.registerContentObserver(
             Settings.Secure.getUriFor(Settings.Secure.NOW_PLAYING_HISTORY),
@@ -257,12 +290,100 @@ class NowPlayingSettings : InstrumentedFragment() {
 
     override fun onStop() {
         super.onStop()
+        restoreActivityChrome()
         mainHandler.removeCallbacks(listeningTimeoutRunnable)
         val ctx = requireContext()
         ctx.contentResolver.unregisterContentObserver(historyObserver)
         try {
             ctx.unregisterReceiver(stateReceiver)
         } catch (_: Exception) {}
+    }
+
+    private fun enterFullScreenChrome() {
+        val act = activity ?: return
+        act.findViewById<View>(R.id.app_bar)?.let { appBar ->
+            if (savedAppBarVisibility == null) savedAppBarVisibility = appBar.visibility
+            appBar.visibility = View.GONE
+        }
+        act.findViewById<View>(R.id.action_bar)?.let { actionBar ->
+            if (savedActionBarVisibility == null) savedActionBarVisibility = actionBar.visibility
+            actionBar.visibility = View.GONE
+        }
+        act.findViewById<View>(R.id.content_parent)?.let { contentParent ->
+            if (savedContentParentFits == null) {
+                savedContentParentFits = contentParent.fitsSystemWindows
+            }
+            contentParent.fitsSystemWindows = false
+            contentParent.setPadding(0, 0, 0, 0)
+            contentParent.requestApplyInsets()
+        }
+        val window = act.window ?: return
+        if (savedStatusBarColor == null) savedStatusBarColor = window.statusBarColor
+        if (savedNavBarColor == null) savedNavBarColor = window.navigationBarColor
+        if (savedSystemBarAppearance == null) {
+            savedSystemBarAppearance = window.insetsController?.systemBarsAppearance
+        }
+        window.setDecorFitsSystemWindows(false)
+        window.statusBarColor = Color.TRANSPARENT
+        window.navigationBarColor = Color.TRANSPARENT
+        window.isNavigationBarContrastEnforced = false
+        rootFrame.requestApplyInsets()
+    }
+
+    private fun restoreActivityChrome() {
+        val act = activity ?: return
+        savedAppBarVisibility?.let { vis ->
+            act.findViewById<View>(R.id.app_bar)?.visibility = vis
+        }
+        savedActionBarVisibility?.let { vis ->
+            act.findViewById<View>(R.id.action_bar)?.visibility = vis
+        }
+        savedContentParentFits?.let { fits ->
+            act.findViewById<View>(R.id.content_parent)?.let { contentParent ->
+                contentParent.fitsSystemWindows = fits
+                contentParent.requestApplyInsets()
+            }
+        }
+        val window = act.window ?: return
+        savedStatusBarColor?.let { window.statusBarColor = it }
+        savedNavBarColor?.let { window.navigationBarColor = it }
+        savedSystemBarAppearance?.let { appearance ->
+            window.insetsController?.setSystemBarsAppearance(
+                appearance,
+                WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+                    WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,
+            )
+        }
+    }
+
+    private fun applySystemBarInsets() {
+        onboardingContainer.setPadding(
+            dp(28),
+            currentTopInset + dp(12),
+            dp(28),
+            currentBottomInset + dp(28),
+        )
+        identifyIdleLayer.setPadding(0, currentTopInset, 0, 0)
+        resultContent.setPadding(
+            dp(20),
+            currentTopInset + dp(12),
+            dp(20),
+            currentBottomInset + dp(96),
+        )
+        listContainer.setPadding(0, currentTopInset, 0, 0)
+        (bottomNavRow.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
+            lp.bottomMargin = currentBottomInset + dp(16)
+            bottomNavRow.layoutParams = lp
+        }
+    }
+
+    private fun updateSystemBarIconContrast(forceDarkBackground: Boolean) {
+        val controller = activity?.window?.insetsController ?: return
+        val useLightIcons = forceDarkBackground || isDarkTheme
+        val mask =
+            WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+                WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+        controller.setSystemBarsAppearance(if (useLightIcons) 0 else mask, mask)
     }
 
     private fun resolveThemeColors(ctx: Context) {
@@ -315,44 +436,93 @@ class NowPlayingSettings : InstrumentedFragment() {
             0,
         ) == 1
 
+    private fun hasSeenOnboarding(): Boolean =
+        requireContext()
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_ONBOARDING_SEEN, false)
+
+    private fun markOnboardingSeen() {
+        requireContext()
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_ONBOARDING_SEEN, true)
+            .apply()
+    }
+
+    private fun buildSetupView(ctx: Context): LinearLayout {
+        val root =
+            LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                visibility = View.GONE
+            }
+        setupSpinner =
+            ScallopedIdentifyButton(ctx).apply {
+                isClickable = false
+                showIcon = false
+                val primaryTone =
+                    if (isDarkTheme) Color.parseColor("#8A919E") else Color.parseColor("#757980")
+                val secondaryTone =
+                    if (isDarkTheme) Color.parseColor("#6D7380") else Color.parseColor("#9A9FA8")
+                setColors(primaryTone, secondaryTone)
+            }
+        root.addView(
+            setupSpinner,
+            LinearLayout.LayoutParams(dp(56), dp(56)).apply { bottomMargin = dp(18) },
+        )
+        val label =
+            TextView(ctx).apply {
+                setText(R.string.now_playing_setting_up)
+                setTextColor(colorOnSurfaceSecondary)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+                gravity = Gravity.CENTER
+            }
+        root.addView(label)
+        return root
+    }
+
     private fun buildOnboardingView(ctx: Context): LinearLayout {
         val root =
             LinearLayout(ctx).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_HORIZONTAL
-                setPadding(dp(28), dp(36), dp(28), dp(28))
+                setPadding(dp(28), dp(12), dp(28), dp(28))
             }
+
+        val topRow = FrameLayout(ctx)
+        val backBtn = createBackButton(ctx, colorOnSurface, Color.TRANSPARENT) {
+            activity?.onBackPressedDispatcher?.onBackPressed()
+        }
+        topRow.addView(backBtn, FrameLayout.LayoutParams(dp(40), dp(40), Gravity.START))
+        root.addView(
+            topRow,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ),
+        )
 
         val spacerTop = View(ctx)
         root.addView(spacerTop, LinearLayout.LayoutParams(0, 0, 1f))
 
-        // Hero circular badge with Now Playing icon
+        // Hero illustration: magnifying glass with music note (matching video 00:01)
         val heroBadge =
             FrameLayout(ctx).apply {
                 background =
                     GradientDrawable().apply {
                         shape = GradientDrawable.OVAL
-                        setColor(colorPrimaryContainer)
-                    }
-            }
-        val innerCircle =
-            FrameLayout(ctx).apply {
-                background =
-                    GradientDrawable().apply {
-                        shape = GradientDrawable.OVAL
-                        setColor(colorPrimary)
+                        setColor(colorSurfaceCard)
                     }
             }
         val heroIcon =
             ImageView(ctx).apply {
-                setImageResource(R.drawable.ic_now_playing_note)
-                setColorFilter(Color.WHITE)
+                setImageResource(R.drawable.ic_now_playing_onboarding_hero)
+                scaleType = ImageView.ScaleType.FIT_CENTER
             }
-        innerCircle.addView(heroIcon, FrameLayout.LayoutParams(dp(44), dp(44), Gravity.CENTER))
-        heroBadge.addView(innerCircle, FrameLayout.LayoutParams(dp(88), dp(88), Gravity.CENTER))
+        heroBadge.addView(heroIcon, FrameLayout.LayoutParams(dp(116), dp(116), Gravity.CENTER))
         root.addView(
             heroBadge,
-            LinearLayout.LayoutParams(dp(132), dp(132)).apply { bottomMargin = dp(28) },
+            LinearLayout.LayoutParams(dp(156), dp(156)).apply { bottomMargin = dp(28) },
         )
 
         val title =
@@ -391,6 +561,19 @@ class NowPlayingSettings : InstrumentedFragment() {
         val spacerMid = View(ctx)
         root.addView(spacerMid, LinearLayout.LayoutParams(0, 0, 1.4f))
 
+        val infoIcon =
+            ImageView(ctx).apply {
+                setImageResource(R.drawable.ic_now_playing_info)
+                setColorFilter(colorOnSurfaceSecondary)
+            }
+        root.addView(
+            infoIcon,
+            LinearLayout.LayoutParams(dp(20), dp(20)).apply {
+                gravity = Gravity.START
+                bottomMargin = dp(8)
+            },
+        )
+
         val info =
             TextView(ctx).apply {
                 setText(R.string.now_playing_onboarding_info)
@@ -428,7 +611,18 @@ class NowPlayingSettings : InstrumentedFragment() {
                         Settings.Secure.NOW_PLAYING_ENABLED,
                         1,
                     )
+                    markOnboardingSeen()
+                    isSettingUp = true
                     updateScreenVisibility()
+                    mainHandler.postDelayed(
+                        {
+                            if (isAdded) {
+                                isSettingUp = false
+                                updateScreenVisibility()
+                            }
+                        },
+                        SETUP_DURATION_MS,
+                    )
                 }
             }
         root.addView(
@@ -491,6 +685,10 @@ class NowPlayingSettings : InstrumentedFragment() {
             FrameLayout(ctx).apply {
                 setPadding(dp(16), dp(12), dp(16), dp(8))
             }
+        val backBtn = createBackButton(ctx, colorOnSurface, Color.TRANSPARENT) {
+            activity?.onBackPressedDispatcher?.onBackPressed()
+        }
+        topBar.addView(backBtn, FrameLayout.LayoutParams(dp(44), dp(44), Gravity.START))
         val gearBtn = createIconButton(ctx, R.drawable.ic_now_playing_settings_gear, colorOnSurface) {
             showSettingsDialog()
         }
@@ -601,11 +799,12 @@ class NowPlayingSettings : InstrumentedFragment() {
             ),
         )
 
-        val content =
+        resultContent =
             LinearLayout(ctx).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(20), dp(12), dp(20), dp(96))
             }
+        val content = resultContent
 
         // Top controls: back + gear
         val topBar = FrameLayout(ctx)
@@ -816,32 +1015,35 @@ class NowPlayingSettings : InstrumentedFragment() {
                 visibility = View.GONE
             }
 
-        // Header: "History" / "Favorites" + gear
+        // Header: back + "History" / "Favorites" + gear
         val header =
-            FrameLayout(ctx).apply { setPadding(dp(20), dp(14), dp(16), dp(8)) }
+            LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(12), dp(12), dp(16), dp(8))
+            }
+        val backBtn = createBackButton(ctx, colorOnSurface, Color.TRANSPARENT) {
+            activity?.onBackPressedDispatcher?.onBackPressed()
+        }
+        header.addView(backBtn, LinearLayout.LayoutParams(dp(44), dp(44)))
+
         listHeaderTitle =
             TextView(ctx).apply {
                 setText(R.string.now_playing_history_title)
                 setTextColor(colorOnSurface)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 28f)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 26f)
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                setPadding(dp(4), 0, dp(8), 0)
             }
         header.addView(
             listHeaderTitle,
-            FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.START or Gravity.CENTER_VERTICAL,
-            ),
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
         )
         val gearBtn =
             createIconButton(ctx, R.drawable.ic_now_playing_settings_gear, colorOnSurface) {
                 showSettingsDialog()
             }
-        header.addView(
-            gearBtn,
-            FrameLayout.LayoutParams(dp(44), dp(44), Gravity.END or Gravity.CENTER_VERTICAL),
-        )
+        header.addView(gearBtn, LinearLayout.LayoutParams(dp(44), dp(44)))
         root.addView(
             header,
             LinearLayout.LayoutParams(
@@ -1111,6 +1313,27 @@ class NowPlayingSettings : InstrumentedFragment() {
             setOnClickListener { onClick() }
         }
 
+    private fun createBackButton(
+        ctx: Context,
+        tint: Int,
+        bgColor: Int,
+        onClick: () -> Unit,
+    ): TextView =
+        TextView(ctx).apply {
+            text = "\u2190"
+            setTextColor(tint)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
+            gravity = Gravity.CENTER
+            if (bgColor != Color.TRANSPARENT) {
+                background =
+                    GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setColor(bgColor)
+                    }
+            }
+            setOnClickListener { onClick() }
+        }
+
     private fun createIconButton(
         ctx: Context,
         iconRes: Int,
@@ -1126,12 +1349,18 @@ class NowPlayingSettings : InstrumentedFragment() {
         }
 
     private fun updateScreenVisibility() {
-        val enabled = isFeatureEnabled()
-        onboardingContainer.visibility = if (enabled) View.GONE else View.VISIBLE
-        mainContainer.visibility = if (enabled) View.VISIBLE else View.GONE
-        if (!enabled) return
+        val showOnboarding = !isSettingUp && (!isFeatureEnabled() || !hasSeenOnboarding())
+        onboardingContainer.visibility = if (showOnboarding) View.VISIBLE else View.GONE
+        setupContainer.visibility = if (isSettingUp) View.VISIBLE else View.GONE
+        setupSpinner.setIdentifying(isSettingUp)
+        mainContainer.visibility = if (!showOnboarding && !isSettingUp) View.VISIBLE else View.GONE
+        if (showOnboarding || isSettingUp) {
+            updateSystemBarIconContrast(forceDarkBackground = false)
+            return
+        }
 
         val showResult = currentTab == TAB_IDENTIFY && activeResult != null
+        updateSystemBarIconContrast(forceDarkBackground = showResult)
         identifyContainer.visibility = if (currentTab == TAB_IDENTIFY) View.VISIBLE else View.GONE
         identifyIdleLayer.visibility = if (showResult) View.GONE else View.VISIBLE
         identifyResultLayer.visibility = if (showResult) View.VISIBLE else View.GONE
@@ -1598,6 +1827,9 @@ class NowPlayingSettings : InstrumentedFragment() {
         private const val MENU_SHARE = 4
         private const val MENU_REMOVE = 5
 
+        private const val PREFS_NAME = "now_playing_prefs"
+        private const val KEY_ONBOARDING_SEEN = "onboarding_seen"
+        private const val SETUP_DURATION_MS = 1300L
         private const val LISTENING_TIMEOUT_MS = 14_000L
 
         @JvmField

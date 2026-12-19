@@ -17,16 +17,27 @@
 package com.android.settings.notification
 
 import android.app.AlertDialog
+import android.app.SearchManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.provider.MediaStore
 import android.provider.Settings
 import android.util.LruCache
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.ArrayAdapter
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
 import com.android.settings.R
 import java.net.HttpURLConnection
 import java.net.URL
@@ -48,6 +59,7 @@ data class SongHistoryItem(
 data class MusicService(
     val key: String,
     val labelRes: Int,
+    val fallbackLabel: String,
     val packageName: String?,
 )
 
@@ -58,28 +70,68 @@ object NowPlayingMusicAppHelper {
     const val SERVICE_YT_MUSIC = "ytmusic"
     const val SERVICE_APPLE_MUSIC = "applemusic"
     const val SERVICE_YOUTUBE = "youtube"
+    const val SERVICE_SOUNDCLOUD = "soundcloud"
+    const val SERVICE_DEEZER = "deezer"
+    const val SERVICE_AMAZON_MUSIC = "amazonmusic"
+    const val SERVICE_TIDAL = "tidal"
     const val SERVICE_WEB = "web"
 
     val SERVICES: List<MusicService> =
         listOf(
-            MusicService(SERVICE_SPOTIFY, R.string.now_playing_service_spotify, "com.spotify.music"),
+            MusicService(
+                SERVICE_SPOTIFY,
+                R.string.now_playing_service_spotify,
+                "Spotify",
+                "com.spotify.music",
+            ),
             MusicService(
                 SERVICE_YT_MUSIC,
                 R.string.now_playing_service_ytmusic,
+                "YouTube Music",
                 "com.google.android.apps.youtube.music",
             ),
             MusicService(
                 SERVICE_APPLE_MUSIC,
                 R.string.now_playing_service_applemusic,
+                "Apple Music",
                 "com.apple.android.music",
             ),
             MusicService(
                 SERVICE_YOUTUBE,
                 R.string.now_playing_service_youtube,
+                "YouTube",
                 "com.google.android.youtube",
             ),
-            MusicService(SERVICE_WEB, R.string.now_playing_service_web, null),
+            MusicService(SERVICE_SOUNDCLOUD, 0, "SoundCloud", "com.soundcloud.android"),
+            MusicService(SERVICE_DEEZER, 0, "Deezer", "deezer.android.app"),
+            MusicService(SERVICE_AMAZON_MUSIC, 0, "Amazon Music", "com.amazon.mp3"),
+            MusicService(SERVICE_TIDAL, 0, "TIDAL", "com.aspiro.tidal"),
+            MusicService(SERVICE_WEB, R.string.now_playing_service_web, "Web Search", null),
         )
+
+    fun getInstalledMusicServices(context: Context): List<MusicService> =
+        SERVICES.filter { it.packageName != null && isPackageInstalled(context, it.packageName) }
+
+    fun getServiceLabel(context: Context, service: MusicService): String {
+        if (service.packageName != null) {
+            try {
+                val pm = context.packageManager
+                val appInfo = pm.getApplicationInfo(service.packageName, 0)
+                val label = pm.getApplicationLabel(appInfo).toString()
+                if (label.isNotBlank()) return label
+            } catch (_: Exception) {}
+        }
+        return if (service.labelRes != 0) context.getString(service.labelRes) else service.fallbackLabel
+    }
+
+    private fun getServiceIcon(context: Context, service: MusicService): Drawable? {
+        val pkg = service.packageName ?: return null
+        return try {
+            context.packageManager.getApplicationIcon(pkg)
+        } catch (_: Exception) {
+            null
+        }
+    }
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private val imageExecutor = Executors.newFixedThreadPool(3)
@@ -191,7 +243,7 @@ object NowPlayingMusicAppHelper {
     fun getServiceDisplayName(context: Context, serviceKey: String): String {
         val match = SERVICES.firstOrNull { it.key == serviceKey }
         return if (match != null) {
-            context.getString(match.labelRes)
+            getServiceLabel(context, match)
         } else {
             context.getString(R.string.now_playing_service_ask)
         }
@@ -208,12 +260,7 @@ object NowPlayingMusicAppHelper {
     }
 
     fun openSong(context: Context, item: SongHistoryItem) {
-        val preferred = getPreferredService(context)
-        if (preferred.isEmpty()) {
-            showPlayWithDialog(context, item)
-        } else {
-            openSongInService(context, item, preferred)
-        }
+        showPlayWithDialog(context, item)
     }
 
     fun openSongInService(context: Context, item: SongHistoryItem, serviceKey: String) {
@@ -232,6 +279,14 @@ object NowPlayingMusicAppHelper {
                 SERVICE_YOUTUBE ->
                     Uri.parse("https://www.youtube.com/results?search_query=$encoded") to
                         "com.google.android.youtube"
+                SERVICE_SOUNDCLOUD ->
+                    Uri.parse("https://soundcloud.com/search?q=$encoded") to "com.soundcloud.android"
+                SERVICE_DEEZER ->
+                    Uri.parse("https://www.deezer.com/search/$encoded") to "deezer.android.app"
+                SERVICE_AMAZON_MUSIC ->
+                    Uri.parse("https://music.amazon.com/search/$encoded") to "com.amazon.mp3"
+                SERVICE_TIDAL ->
+                    Uri.parse("https://listen.tidal.com/search?q=$encoded") to "com.aspiro.tidal"
                 else -> {
                     val fallback =
                         item.url.ifBlank { "https://www.google.com/search?q=$encoded" }
@@ -239,20 +294,33 @@ object NowPlayingMusicAppHelper {
                 }
             }
 
-        val intent =
-            Intent(Intent.ACTION_VIEW, uri).apply {
-                if (pkg != null && isPackageInstalled(context, pkg)) {
-                    setPackage(pkg)
-                }
+        if (pkg != null && isPackageInstalled(context, pkg)) {
+            val viewIntent = Intent(Intent.ACTION_VIEW, uri).setPackage(pkg)
+            if (viewIntent.resolveActivity(context.packageManager) != null) {
+                try {
+                    context.startActivity(viewIntent)
+                    return
+                } catch (_: Exception) {}
             }
-        try {
-            context.startActivity(intent)
-        } catch (_: Exception) {
-            val fallbackIntent = Intent(Intent.ACTION_VIEW, uri)
-            try {
-                context.startActivity(fallbackIntent)
-            } catch (_: Exception) {}
+            val mediaSearchIntent =
+                Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH).apply {
+                    setPackage(pkg)
+                    putExtra(MediaStore.EXTRA_MEDIA_FOCUS, MediaStore.Audio.Media.ENTRY_CONTENT_TYPE)
+                    putExtra(MediaStore.EXTRA_MEDIA_TITLE, item.rawTitle.ifBlank { item.title })
+                    putExtra(MediaStore.EXTRA_MEDIA_ARTIST, item.artist)
+                    putExtra(SearchManager.QUERY, searchTerm)
+                }
+            if (mediaSearchIntent.resolveActivity(context.packageManager) != null) {
+                try {
+                    context.startActivity(mediaSearchIntent)
+                    return
+                } catch (_: Exception) {}
+            }
         }
+
+        try {
+            context.startActivity(Intent(Intent.ACTION_VIEW, uri))
+        } catch (_: Exception) {}
     }
 
     fun shareSong(context: Context, item: SongHistoryItem) {
@@ -277,21 +345,65 @@ object NowPlayingMusicAppHelper {
     }
 
     fun showPlayWithDialog(context: Context, item: SongHistoryItem) {
-        val labels =
-            SERVICES.map { service ->
-                    val name = context.getString(service.labelRes)
-                    if (service.packageName != null && isPackageInstalled(context, service.packageName)) {
-                        name
+        val installed = getInstalledMusicServices(context)
+        val options =
+            if (installed.isNotEmpty()) {
+                installed
+            } else {
+                listOf(SERVICES.last()) // Web Search fallback when no music app is installed
+            }
+
+        val density = context.resources.displayMetrics.density
+        fun dp(value: Int): Int = Math.round(value * density)
+
+        val adapter =
+            object : ArrayAdapter<MusicService>(context, 0, options) {
+                override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                    val service = options[position]
+                    val row =
+                        (convertView as? LinearLayout)
+                            ?: LinearLayout(context).apply {
+                                orientation = LinearLayout.HORIZONTAL
+                                gravity = Gravity.CENTER_VERTICAL
+                                setPadding(dp(24), dp(12), dp(24), dp(12))
+                                addView(
+                                    ImageView(context).apply {
+                                        scaleType = ImageView.ScaleType.FIT_CENTER
+                                    },
+                                    LinearLayout.LayoutParams(dp(36), dp(36)).apply {
+                                        marginEnd = dp(16)
+                                    },
+                                )
+                                addView(
+                                    TextView(context).apply {
+                                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+                                    },
+                                    LinearLayout.LayoutParams(
+                                        0,
+                                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                                        1f,
+                                    ),
+                                )
+                            }
+                    val iconView = row.getChildAt(0) as ImageView
+                    val labelView = row.getChildAt(1) as TextView
+                    val appIcon = getServiceIcon(context, service)
+                    if (appIcon != null) {
+                        iconView.setImageDrawable(appIcon)
+                        iconView.visibility = View.VISIBLE
                     } else {
-                        name
+                        iconView.setImageResource(R.drawable.ic_now_playing_note)
+                        iconView.visibility = View.VISIBLE
                     }
+                    labelView.text = getServiceLabel(context, service)
+                    return row
                 }
-                .toTypedArray()
+            }
 
         AlertDialog.Builder(context)
             .setTitle(R.string.now_playing_choose_music_app)
-            .setItems(labels) { _, which ->
-                openSongInService(context, item, SERVICES[which].key)
+            .setAdapter(adapter) { _, which ->
+                openSongInService(context, item, options[which].key)
             }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
@@ -301,10 +413,12 @@ object NowPlayingMusicAppHelper {
         val current = getPreferredService(context)
         val keys = mutableListOf(SERVICE_ASK)
         val labels = mutableListOf(context.getString(R.string.now_playing_service_ask))
-        for (service in SERVICES) {
+        for (service in getInstalledMusicServices(context)) {
             keys.add(service.key)
-            labels.add(context.getString(service.labelRes))
+            labels.add(getServiceLabel(context, service))
         }
+        keys.add(SERVICE_WEB)
+        labels.add(context.getString(R.string.now_playing_service_web))
         val checkedIndex = keys.indexOf(current).coerceAtLeast(0)
 
         AlertDialog.Builder(context)

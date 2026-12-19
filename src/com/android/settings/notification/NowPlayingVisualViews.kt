@@ -51,6 +51,7 @@ constructor(context: Context, attrs: AttributeSet? = null) : View(context, attrs
     private val iconDrawable: Drawable? =
         ContextCompat.getDrawable(context, R.drawable.ic_now_playing_note)?.mutate()
 
+    var showIcon = true
     private var identifying = false
     private var morphProgress = 0f
     private var rotationAngle = 0f
@@ -158,12 +159,14 @@ constructor(context: Context, attrs: AttributeSet? = null) : View(context, attrs
             canvas.drawPath(path, mainPaint)
         }
 
-        iconDrawable?.let { icon ->
-            val iconSize = (baseRadius * 0.78f).toInt()
-            val left = (cx - iconSize / 2f).toInt()
-            val top = (cy - iconSize / 2f).toInt()
-            icon.setBounds(left, top, left + iconSize, top + iconSize)
-            icon.draw(canvas)
+        if (showIcon) {
+            iconDrawable?.let { icon ->
+                val iconSize = (baseRadius * 0.78f).toInt()
+                val left = (cx - iconSize / 2f).toInt()
+                val top = (cy - iconSize / 2f).toInt()
+                icon.setBounds(left, top, left + iconSize, top + iconSize)
+                icon.draw(canvas)
+            }
         }
     }
 
