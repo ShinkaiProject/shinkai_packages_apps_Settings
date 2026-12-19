@@ -120,9 +120,19 @@ class NowPlayingSettings : InstrumentedFragment() {
     private lateinit var quickIdentifyFab: ImageView
 
     // Saved activity chrome state for clean restoration
+    private data class SavedViewState(
+        val view: View,
+        val padLeft: Int,
+        val padTop: Int,
+        val padRight: Int,
+        val padBottom: Int,
+        val bottomMargin: Int,
+        val fitsSystemWindows: Boolean,
+    )
+
     private var savedAppBarVisibility: Int? = null
     private var savedActionBarVisibility: Int? = null
-    private var savedContentParentFits: Boolean? = null
+    private val savedAncestorStates = mutableListOf<SavedViewState>()
     private var savedStatusBarColor: Int? = null
     private var savedNavBarColor: Int? = null
     private var savedSystemBarAppearance: Int? = null
@@ -309,14 +319,9 @@ class NowPlayingSettings : InstrumentedFragment() {
             if (savedActionBarVisibility == null) savedActionBarVisibility = actionBar.visibility
             actionBar.visibility = View.GONE
         }
-        act.findViewById<View>(R.id.content_parent)?.let { contentParent ->
-            if (savedContentParentFits == null) {
-                savedContentParentFits = contentParent.fitsSystemWindows
-            }
-            contentParent.fitsSystemWindows = false
-            contentParent.setPadding(0, 0, 0, 0)
-            contentParent.requestApplyInsets()
-        }
+        clearAncestorInsets()
+        rootFrame.post { clearAncestorInsets() }
+
         val window = act.window ?: return
         if (savedStatusBarColor == null) savedStatusBarColor = window.statusBarColor
         if (savedNavBarColor == null) savedNavBarColor = window.navigationBarColor
@@ -330,6 +335,40 @@ class NowPlayingSettings : InstrumentedFragment() {
         rootFrame.requestApplyInsets()
     }
 
+    private fun clearAncestorInsets() {
+        val act = activity ?: return
+        val contentRoot = act.findViewById<View>(android.R.id.content)
+        var cursor: View? = rootFrame.parent as? View
+        while (cursor != null) {
+            val v = cursor
+            if (savedAncestorStates.none { it.view === v }) {
+                val lp = v.layoutParams as? ViewGroup.MarginLayoutParams
+                savedAncestorStates.add(
+                    SavedViewState(
+                        view = v,
+                        padLeft = v.paddingLeft,
+                        padTop = v.paddingTop,
+                        padRight = v.paddingRight,
+                        padBottom = v.paddingBottom,
+                        bottomMargin = lp?.bottomMargin ?: 0,
+                        fitsSystemWindows = v.fitsSystemWindows,
+                    )
+                )
+            }
+            v.fitsSystemWindows = false
+            v.setPadding(0, 0, 0, 0)
+            (v.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
+                if (lp.bottomMargin != 0) {
+                    lp.bottomMargin = 0
+                    v.layoutParams = lp
+                }
+            }
+            v.setOnApplyWindowInsetsListener { _, insets -> insets }
+            if (v === contentRoot) break
+            cursor = v.parent as? View
+        }
+    }
+
     private fun restoreActivityChrome() {
         val act = activity ?: return
         savedAppBarVisibility?.let { vis ->
@@ -338,12 +377,17 @@ class NowPlayingSettings : InstrumentedFragment() {
         savedActionBarVisibility?.let { vis ->
             act.findViewById<View>(R.id.action_bar)?.visibility = vis
         }
-        savedContentParentFits?.let { fits ->
-            act.findViewById<View>(R.id.content_parent)?.let { contentParent ->
-                contentParent.fitsSystemWindows = fits
-                contentParent.requestApplyInsets()
+        for (state in savedAncestorStates) {
+            state.view.setOnApplyWindowInsetsListener(null)
+            state.view.fitsSystemWindows = state.fitsSystemWindows
+            state.view.setPadding(state.padLeft, state.padTop, state.padRight, state.padBottom)
+            (state.view.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
+                lp.bottomMargin = state.bottomMargin
+                state.view.layoutParams = lp
             }
+            state.view.requestApplyInsets()
         }
+        savedAncestorStates.clear()
         val window = act.window ?: return
         savedStatusBarColor?.let { window.statusBarColor = it }
         savedNavBarColor?.let { window.navigationBarColor = it }
@@ -490,7 +534,7 @@ class NowPlayingSettings : InstrumentedFragment() {
             }
 
         val topRow = FrameLayout(ctx)
-        val backBtn = createBackButton(ctx, colorOnSurface, Color.TRANSPARENT) {
+        val backBtn = createBackButton(ctx, colorOnSurface, colorSurfaceCard) {
             activity?.onBackPressedDispatcher?.onBackPressed()
         }
         topRow.addView(backBtn, FrameLayout.LayoutParams(dp(40), dp(40), Gravity.START))
@@ -685,10 +729,10 @@ class NowPlayingSettings : InstrumentedFragment() {
             FrameLayout(ctx).apply {
                 setPadding(dp(16), dp(12), dp(16), dp(8))
             }
-        val backBtn = createBackButton(ctx, colorOnSurface, Color.TRANSPARENT) {
+        val backBtn = createBackButton(ctx, colorOnSurface, colorSurfaceCard) {
             activity?.onBackPressedDispatcher?.onBackPressed()
         }
-        topBar.addView(backBtn, FrameLayout.LayoutParams(dp(44), dp(44), Gravity.START))
+        topBar.addView(backBtn, FrameLayout.LayoutParams(dp(40), dp(40), Gravity.START))
         val gearBtn = createIconButton(ctx, R.drawable.ic_now_playing_settings_gear, colorOnSurface) {
             showSettingsDialog()
         }
@@ -809,20 +853,9 @@ class NowPlayingSettings : InstrumentedFragment() {
         // Top controls: back + gear
         val topBar = FrameLayout(ctx)
         val backBtn =
-            TextView(ctx).apply {
-                text = "\u2190"
-                setTextColor(Color.WHITE)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
-                gravity = Gravity.CENTER
-                background =
-                    GradientDrawable().apply {
-                        shape = GradientDrawable.OVAL
-                        setColor(Color.argb(70, 255, 255, 255))
-                    }
-                setOnClickListener {
-                    activeResult = null
-                    updateScreenVisibility()
-                }
+            createBackButton(ctx, Color.WHITE, Color.argb(65, 255, 255, 255)) {
+                activeResult = null
+                updateScreenVisibility()
             }
         topBar.addView(backBtn, FrameLayout.LayoutParams(dp(40), dp(40), Gravity.START))
 
@@ -1022,10 +1055,13 @@ class NowPlayingSettings : InstrumentedFragment() {
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(12), dp(12), dp(16), dp(8))
             }
-        val backBtn = createBackButton(ctx, colorOnSurface, Color.TRANSPARENT) {
+        val backBtn = createBackButton(ctx, colorOnSurface, colorSurfaceCard) {
             activity?.onBackPressedDispatcher?.onBackPressed()
         }
-        header.addView(backBtn, LinearLayout.LayoutParams(dp(44), dp(44)))
+        header.addView(
+            backBtn,
+            LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(8) },
+        )
 
         listHeaderTitle =
             TextView(ctx).apply {
@@ -1318,12 +1354,12 @@ class NowPlayingSettings : InstrumentedFragment() {
         tint: Int,
         bgColor: Int,
         onClick: () -> Unit,
-    ): TextView =
-        TextView(ctx).apply {
-            text = "\u2190"
-            setTextColor(tint)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
-            gravity = Gravity.CENTER
+    ): ImageView =
+        ImageView(ctx).apply {
+            setImageResource(R.drawable.ic_now_playing_arrow_back)
+            setColorFilter(tint)
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            setPadding(dp(9), dp(9), dp(9), dp(9))
             if (bgColor != Color.TRANSPARENT) {
                 background =
                     GradientDrawable().apply {
