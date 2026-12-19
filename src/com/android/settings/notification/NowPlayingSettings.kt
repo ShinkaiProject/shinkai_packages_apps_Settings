@@ -72,7 +72,6 @@ class NowPlayingSettings : InstrumentedFragment() {
 
     private var currentTab = TAB_IDENTIFY
     private var isIdentifying = false
-    private var isSettingUp = false
     private var activeResult: SongHistoryItem? = null
     private var searchQuery = ""
     private var promoDismissed = false
@@ -80,14 +79,13 @@ class NowPlayingSettings : InstrumentedFragment() {
 
     // Root containers
     private lateinit var rootFrame: FrameLayout
-    private lateinit var onboardingContainer: LinearLayout
-    private lateinit var setupContainer: LinearLayout
-    private lateinit var setupSpinner: ScallopedIdentifyButton
     private lateinit var mainContainer: FrameLayout
     private lateinit var identifyContainer: FrameLayout
+    private lateinit var identifyHomeLayer: FrameLayout
     private lateinit var identifyIdleLayer: LinearLayout
     private lateinit var identifyResultLayer: FrameLayout
     private lateinit var listContainer: LinearLayout
+    private lateinit var searchBarContainer: LinearLayout
 
     // Identify idle/listening views
     private lateinit var identifyButton: ScallopedIdentifyButton
@@ -116,6 +114,7 @@ class NowPlayingSettings : InstrumentedFragment() {
     private lateinit var bottomNavRow: LinearLayout
     private lateinit var navTabIdentify: ImageView
     private lateinit var navTabHistory: ImageView
+    private lateinit var historyBadgeView: TextView
     private lateinit var navTabFavorites: ImageView
     private lateinit var quickIdentifyFab: ImageView
 
@@ -139,15 +138,22 @@ class NowPlayingSettings : InstrumentedFragment() {
     private var currentTopInset = 0
     private var currentBottomInset = 0
 
-    // Theme palette
+    // Theme palette (dynamic Monet Expressive)
     private var isDarkTheme = false
     private var colorSurface = Color.WHITE
+    private var colorHomeBg = Color.parseColor("#2F3D31")
+    private var colorBlob = Color.argb(38, 175, 204, 177)
     private var colorSurfaceCard = Color.parseColor("#F1F3F6")
     private var colorSurfacePill = Color.parseColor("#E9ECF1")
     private var colorOnSurface = Color.parseColor("#1B1C1F")
     private var colorOnSurfaceSecondary = Color.parseColor("#5E6168")
-    private var colorPrimary = Color.parseColor("#4B5563")
+    private var colorPrimary = Color.parseColor("#A6D3A8")
     private var colorPrimaryContainer = Color.parseColor("#DCE3EE")
+    private var colorIdentifyCircle = Color.parseColor("#B9CEB9")
+    private var colorIdentifyCircleLight = Color.parseColor("#C7DAC7")
+    private var colorOnIdentifyCircle = Color.parseColor("#1B2B1C")
+    private var colorFabSquircle = Color.parseColor("#C4D7C4")
+    private var colorOnFab = Color.parseColor("#162417")
 
     private val listeningTimeoutRunnable = Runnable {
         if (isIdentifying) {
@@ -244,24 +250,8 @@ class NowPlayingSettings : InstrumentedFragment() {
                 setBackgroundColor(colorSurface)
             }
 
-        onboardingContainer = buildOnboardingView(ctx)
-        setupContainer = buildSetupView(ctx)
         mainContainer = buildMainView(ctx)
 
-        rootFrame.addView(
-            onboardingContainer,
-            FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT,
-            ),
-        )
-        rootFrame.addView(
-            setupContainer,
-            FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT,
-            ),
-        )
         rootFrame.addView(
             mainContainer,
             FrameLayout.LayoutParams(
@@ -401,12 +391,6 @@ class NowPlayingSettings : InstrumentedFragment() {
     }
 
     private fun applySystemBarInsets() {
-        onboardingContainer.setPadding(
-            dp(28),
-            currentTopInset + dp(12),
-            dp(28),
-            currentBottomInset + dp(28),
-        )
         identifyIdleLayer.setPadding(0, currentTopInset, 0, 0)
         resultContent.setPadding(
             dp(20),
@@ -430,36 +414,75 @@ class NowPlayingSettings : InstrumentedFragment() {
         controller.setSystemBarsAppearance(if (useLightIcons) 0 else mask, mask)
     }
 
+    private fun blendColor(base: Int, overlay: Int, ratio: Float): Int {
+        val inv = 1f - ratio
+        val r = (Color.red(base) * inv + Color.red(overlay) * ratio).toInt().coerceIn(0, 255)
+        val g = (Color.green(base) * inv + Color.green(overlay) * ratio).toInt().coerceIn(0, 255)
+        val b = (Color.blue(base) * inv + Color.blue(overlay) * ratio).toInt().coerceIn(0, 255)
+        return Color.rgb(r, g, b)
+    }
+
     private fun resolveThemeColors(ctx: Context) {
         val nightMode = ctx.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
         isDarkTheme = nightMode == Configuration.UI_MODE_NIGHT_YES
 
         val tv = TypedValue()
-        colorSurface =
-            if (ctx.theme.resolveAttribute(android.R.attr.colorBackground, tv, true) && tv.data != 0) {
-                tv.data
-            } else if (isDarkTheme) {
-                Color.parseColor("#131417")
-            } else {
-                Color.parseColor("#F8F9FB")
-            }
-
-        colorOnSurface =
-            if (isDarkTheme) Color.parseColor("#ECEEF2") else Color.parseColor("#1A1C1E")
-        colorOnSurfaceSecondary =
-            if (isDarkTheme) Color.parseColor("#A5AAB3") else Color.parseColor("#5C6068")
-        colorSurfaceCard =
-            if (isDarkTheme) Color.parseColor("#212328") else Color.parseColor("#EEF0F4")
-        colorSurfacePill =
-            if (isDarkTheme) Color.parseColor("#282B31") else Color.parseColor("#E6E9EF")
-
         colorPrimary =
             if (ctx.theme.resolveAttribute(android.R.attr.colorAccent, tv, true) && tv.data != 0) {
                 tv.data
             } else if (isDarkTheme) {
-                Color.parseColor("#A8C7FA")
+                Color.parseColor("#A5D6A7")
             } else {
-                Color.parseColor("#3B5998")
+                Color.parseColor("#3D6B43")
+            }
+
+        colorSurface =
+            if (ctx.theme.resolveAttribute(android.R.attr.colorBackground, tv, true) && tv.data != 0) {
+                tv.data
+            } else if (isDarkTheme) {
+                blendColor(Color.parseColor("#111412"), colorPrimary, 0.04f)
+            } else {
+                blendColor(Color.parseColor("#F7F9F7"), colorPrimary, 0.03f)
+            }
+
+        colorHomeBg =
+            if (isDarkTheme) {
+                blendColor(Color.parseColor("#1E241F"), colorPrimary, 0.17f)
+            } else {
+                blendColor(Color.parseColor("#EDF2ED"), colorPrimary, 0.14f)
+            }
+        colorBlob =
+            if (isDarkTheme) {
+                Color.argb(
+                    42,
+                    Color.red(colorPrimary),
+                    Color.green(colorPrimary),
+                    Color.blue(colorPrimary),
+                )
+            } else {
+                Color.argb(
+                    45,
+                    Color.red(colorPrimary),
+                    Color.green(colorPrimary),
+                    Color.blue(colorPrimary),
+                )
+            }
+
+        colorOnSurface =
+            if (isDarkTheme) Color.parseColor("#EEF1EE") else Color.parseColor("#191D1A")
+        colorOnSurfaceSecondary =
+            if (isDarkTheme) Color.parseColor("#A4ACA5") else Color.parseColor("#575E58")
+        colorSurfaceCard =
+            if (isDarkTheme) {
+                blendColor(Color.parseColor("#1E221F"), colorPrimary, 0.07f)
+            } else {
+                blendColor(Color.parseColor("#EAEFEA"), colorPrimary, 0.06f)
+            }
+        colorSurfacePill =
+            if (isDarkTheme) {
+                blendColor(Color.parseColor("#212622"), colorPrimary, 0.06f)
+            } else {
+                blendColor(Color.parseColor("#E4EAE4"), colorPrimary, 0.08f)
             }
         colorPrimaryContainer =
             Color.argb(
@@ -468,217 +491,26 @@ class NowPlayingSettings : InstrumentedFragment() {
                 Color.green(colorPrimary),
                 Color.blue(colorPrimary),
             )
+
+        colorIdentifyCircle =
+            if (isDarkTheme) {
+                blendColor(colorPrimary, Color.WHITE, 0.24f)
+            } else {
+                blendColor(colorPrimary, Color.WHITE, 0.52f)
+            }
+        colorIdentifyCircleLight = blendColor(colorIdentifyCircle, Color.WHITE, 0.16f)
+        colorOnIdentifyCircle = blendColor(Color.parseColor("#141C15"), colorPrimary, 0.15f)
+        colorFabSquircle =
+            if (isDarkTheme) {
+                blendColor(colorPrimary, Color.WHITE, 0.22f)
+            } else {
+                blendColor(colorPrimary, Color.WHITE, 0.45f)
+            }
+        colorOnFab = blendColor(Color.parseColor("#141C15"), colorPrimary, 0.15f)
     }
 
     private fun dp(value: Int): Int =
         Math.round(value * requireContext().resources.displayMetrics.density)
-
-    private fun isFeatureEnabled(): Boolean =
-        Settings.Secure.getInt(
-            requireContext().contentResolver,
-            Settings.Secure.NOW_PLAYING_ENABLED,
-            0,
-        ) == 1
-
-    private fun hasSeenOnboarding(): Boolean =
-        requireContext()
-            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getBoolean(KEY_ONBOARDING_SEEN, false)
-
-    private fun markOnboardingSeen() {
-        requireContext()
-            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putBoolean(KEY_ONBOARDING_SEEN, true)
-            .apply()
-    }
-
-    private fun buildSetupView(ctx: Context): LinearLayout {
-        val root =
-            LinearLayout(ctx).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER
-                visibility = View.GONE
-            }
-        setupSpinner =
-            ScallopedIdentifyButton(ctx).apply {
-                isClickable = false
-                showIcon = false
-                val primaryTone =
-                    if (isDarkTheme) Color.parseColor("#8A919E") else Color.parseColor("#757980")
-                val secondaryTone =
-                    if (isDarkTheme) Color.parseColor("#6D7380") else Color.parseColor("#9A9FA8")
-                setColors(primaryTone, secondaryTone)
-            }
-        root.addView(
-            setupSpinner,
-            LinearLayout.LayoutParams(dp(56), dp(56)).apply { bottomMargin = dp(18) },
-        )
-        val label =
-            TextView(ctx).apply {
-                setText(R.string.now_playing_setting_up)
-                setTextColor(colorOnSurfaceSecondary)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-                gravity = Gravity.CENTER
-            }
-        root.addView(label)
-        return root
-    }
-
-    private fun buildOnboardingView(ctx: Context): LinearLayout {
-        val root =
-            LinearLayout(ctx).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER_HORIZONTAL
-                setPadding(dp(28), dp(12), dp(28), dp(28))
-            }
-
-        val topRow = FrameLayout(ctx)
-        val backBtn = createBackButton(ctx, colorOnSurface, colorSurfaceCard) {
-            activity?.onBackPressedDispatcher?.onBackPressed()
-        }
-        topRow.addView(backBtn, FrameLayout.LayoutParams(dp(40), dp(40), Gravity.START))
-        root.addView(
-            topRow,
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            ),
-        )
-
-        val spacerTop = View(ctx)
-        root.addView(spacerTop, LinearLayout.LayoutParams(0, 0, 1f))
-
-        // Hero illustration: magnifying glass with music note (matching video 00:01)
-        val heroBadge =
-            FrameLayout(ctx).apply {
-                background =
-                    GradientDrawable().apply {
-                        shape = GradientDrawable.OVAL
-                        setColor(colorSurfaceCard)
-                    }
-            }
-        val heroIcon =
-            ImageView(ctx).apply {
-                setImageResource(R.drawable.ic_now_playing_onboarding_hero)
-                scaleType = ImageView.ScaleType.FIT_CENTER
-            }
-        heroBadge.addView(heroIcon, FrameLayout.LayoutParams(dp(116), dp(116), Gravity.CENTER))
-        root.addView(
-            heroBadge,
-            LinearLayout.LayoutParams(dp(156), dp(156)).apply { bottomMargin = dp(28) },
-        )
-
-        val title =
-            TextView(ctx).apply {
-                setText(R.string.now_playing_onboarding_title)
-                setTextColor(colorOnSurface)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 26f)
-                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                gravity = Gravity.CENTER
-            }
-        root.addView(
-            title,
-            LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                )
-                .apply { bottomMargin = dp(12) },
-        )
-
-        val subtitle =
-            TextView(ctx).apply {
-                setText(R.string.now_playing_onboarding_subtitle)
-                setTextColor(colorOnSurfaceSecondary)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-                gravity = Gravity.CENTER
-                setLineSpacing(dp(2).toFloat(), 1f)
-            }
-        root.addView(
-            subtitle,
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            ),
-        )
-
-        val spacerMid = View(ctx)
-        root.addView(spacerMid, LinearLayout.LayoutParams(0, 0, 1.4f))
-
-        val infoIcon =
-            ImageView(ctx).apply {
-                setImageResource(R.drawable.ic_now_playing_info)
-                setColorFilter(colorOnSurfaceSecondary)
-            }
-        root.addView(
-            infoIcon,
-            LinearLayout.LayoutParams(dp(20), dp(20)).apply {
-                gravity = Gravity.START
-                bottomMargin = dp(8)
-            },
-        )
-
-        val info =
-            TextView(ctx).apply {
-                setText(R.string.now_playing_onboarding_info)
-                setTextColor(colorOnSurfaceSecondary)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
-                gravity = Gravity.START
-                setLineSpacing(dp(2).toFloat(), 1f)
-            }
-        root.addView(
-            info,
-            LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                )
-                .apply { bottomMargin = dp(20) },
-        )
-
-        val turnOnButton =
-            TextView(ctx).apply {
-                setText(R.string.now_playing_onboarding_button)
-                setTextColor(if (isDarkTheme) Color.parseColor("#111318") else Color.WHITE)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                gravity = Gravity.CENTER
-                background =
-                    GradientDrawable().apply {
-                        shape = GradientDrawable.RECTANGLE
-                        cornerRadius = dp(28).toFloat()
-                        setColor(colorPrimary)
-                    }
-                setPadding(dp(24), dp(16), dp(24), dp(16))
-                setOnClickListener {
-                    Settings.Secure.putInt(
-                        ctx.contentResolver,
-                        Settings.Secure.NOW_PLAYING_ENABLED,
-                        1,
-                    )
-                    markOnboardingSeen()
-                    isSettingUp = true
-                    updateScreenVisibility()
-                    mainHandler.postDelayed(
-                        {
-                            if (isAdded) {
-                                isSettingUp = false
-                                updateScreenVisibility()
-                            }
-                        },
-                        SETUP_DURATION_MS,
-                    )
-                }
-            }
-        root.addView(
-            turnOnButton,
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            ),
-        )
-
-        return root
-    }
 
     private fun buildMainView(ctx: Context): FrameLayout {
         val frame = FrameLayout(ctx)
@@ -718,7 +550,18 @@ class NowPlayingSettings : InstrumentedFragment() {
     private fun buildIdentifyContainer(ctx: Context): FrameLayout {
         val container = FrameLayout(ctx)
 
-        // Idle / Identifying layer
+        // Home layer with Monet tinted background + animated organic blobs (1:1 screenshot_home)
+        identifyHomeLayer = FrameLayout(ctx).apply { setBackgroundColor(colorHomeBg) }
+        val blobsView = ExpressiveBlobsBackgroundView(ctx).apply { setBlobColor(colorBlob) }
+        identifyHomeLayer.addView(
+            blobsView,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            ),
+        )
+
+        // Idle / Identifying foreground
         identifyIdleLayer =
             LinearLayout(ctx).apply {
                 orientation = LinearLayout.VERTICAL
@@ -729,13 +572,21 @@ class NowPlayingSettings : InstrumentedFragment() {
             FrameLayout(ctx).apply {
                 setPadding(dp(16), dp(12), dp(16), dp(8))
             }
-        val backBtn = createBackButton(ctx, colorOnSurface, colorSurfaceCard) {
+        val homeBtnBg =
+            if (isDarkTheme) Color.argb(120, 20, 24, 21) else Color.argb(140, 255, 255, 255)
+        val backBtn = createBackButton(ctx, colorOnSurface, homeBtnBg) {
             activity?.onBackPressedDispatcher?.onBackPressed()
         }
-        topBar.addView(backBtn, FrameLayout.LayoutParams(dp(40), dp(40), Gravity.START))
-        val gearBtn = createIconButton(ctx, R.drawable.ic_now_playing_settings_gear, colorOnSurface) {
-            showSettingsDialog()
-        }
+        topBar.addView(backBtn, FrameLayout.LayoutParams(dp(44), dp(44), Gravity.START))
+        val gearBtn =
+            createCircularIconButton(
+                ctx,
+                R.drawable.ic_now_playing_settings_gear,
+                colorOnSurface,
+                homeBtnBg,
+            ) {
+                showSettingsDialog()
+            }
         topBar.addView(gearBtn, FrameLayout.LayoutParams(dp(44), dp(44), Gravity.END))
         identifyIdleLayer.addView(
             topBar,
@@ -752,26 +603,22 @@ class NowPlayingSettings : InstrumentedFragment() {
             }
         identifyButton =
             ScallopedIdentifyButton(ctx).apply {
-                val primaryTone =
-                    if (isDarkTheme) Color.parseColor("#5F6570") else Color.parseColor("#6D7075")
-                val secondaryTone =
-                    if (isDarkTheme) Color.parseColor("#8A919E") else Color.parseColor("#9A9DA3")
-                setColors(primaryTone, secondaryTone)
+                setColors(colorIdentifyCircle, colorIdentifyCircleLight, colorOnIdentifyCircle)
                 setOnClickListener { triggerIdentification() }
             }
         centerWrap.addView(
             identifyButton,
-            LinearLayout.LayoutParams(dp(216), dp(216)).apply { bottomMargin = dp(20) },
+            LinearLayout.LayoutParams(dp(236), dp(236)).apply { bottomMargin = dp(24) },
         )
 
         identifyStatusText =
             TextView(ctx).apply {
                 setText(R.string.now_playing_tap_prompt)
-                setTextColor(colorOnSurfaceSecondary)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
+                setTextColor(colorOnSurface)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
                 typeface = Typeface.create("sans-serif", Typeface.NORMAL)
                 gravity = Gravity.CENTER
-                setPadding(dp(24), 0, dp(24), dp(64))
+                setPadding(dp(24), 0, dp(24), dp(72))
             }
         centerWrap.addView(
             identifyStatusText,
@@ -785,12 +632,20 @@ class NowPlayingSettings : InstrumentedFragment() {
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f),
         )
 
+        identifyHomeLayer.addView(
+            identifyIdleLayer,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            ),
+        )
+
         // Recognized Result layer (full-bleed blurred album art)
         identifyResultLayer = buildResultLayer(ctx)
         identifyResultLayer.visibility = View.GONE
 
         container.addView(
-            identifyIdleLayer,
+            identifyHomeLayer,
             FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -1076,7 +931,12 @@ class NowPlayingSettings : InstrumentedFragment() {
             LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
         )
         val gearBtn =
-            createIconButton(ctx, R.drawable.ic_now_playing_settings_gear, colorOnSurface) {
+            createCircularIconButton(
+                ctx,
+                R.drawable.ic_now_playing_settings_gear,
+                colorOnSurface,
+                colorSurfaceCard,
+            ) {
                 showSettingsDialog()
             }
         header.addView(gearBtn, LinearLayout.LayoutParams(dp(44), dp(44)))
@@ -1088,21 +948,37 @@ class NowPlayingSettings : InstrumentedFragment() {
             ),
         )
 
-        // Search pill
+        // Search pill with leading search icon (1:1 screenshot_history)
+        searchBarContainer =
+            LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                background =
+                    GradientDrawable().apply {
+                        shape = GradientDrawable.RECTANGLE
+                        cornerRadius = dp(26).toFloat()
+                        setColor(colorSurfaceCard)
+                    }
+                setPadding(dp(18), dp(2), dp(18), dp(2))
+            }
+        val searchIcon =
+            ImageView(ctx).apply {
+                setImageResource(R.drawable.ic_now_playing_search)
+                setColorFilter(colorOnSurfaceSecondary)
+            }
+        searchBarContainer.addView(
+            searchIcon,
+            LinearLayout.LayoutParams(dp(22), dp(22)).apply { marginEnd = dp(12) },
+        )
         searchEditText =
             EditText(ctx).apply {
                 setHint(R.string.now_playing_search_history_hint)
                 setHintTextColor(colorOnSurfaceSecondary)
                 setTextColor(colorOnSurface)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f)
                 isSingleLine = true
-                background =
-                    GradientDrawable().apply {
-                        shape = GradientDrawable.RECTANGLE
-                        cornerRadius = dp(24).toFloat()
-                        setColor(colorSurfaceCard)
-                    }
-                setPadding(dp(20), dp(12), dp(20), dp(12))
+                background = null
+                setPadding(0, dp(12), 0, dp(12))
                 addTextChangedListener(
                     object : TextWatcher {
                         override fun beforeTextChanged(
@@ -1126,8 +1002,12 @@ class NowPlayingSettings : InstrumentedFragment() {
                     }
                 )
             }
-        root.addView(
+        searchBarContainer.addView(
             searchEditText,
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
+        )
+        root.addView(
+            searchBarContainer,
             LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -1135,7 +1015,7 @@ class NowPlayingSettings : InstrumentedFragment() {
                 .apply {
                     marginStart = dp(16)
                     marginEnd = dp(16)
-                    topMargin = dp(4)
+                    topMargin = dp(8)
                     bottomMargin = dp(12)
                 },
         )
@@ -1283,10 +1163,10 @@ class NowPlayingSettings : InstrumentedFragment() {
                 background =
                     GradientDrawable().apply {
                         shape = GradientDrawable.RECTANGLE
-                        cornerRadius = dp(28).toFloat()
+                        cornerRadius = dp(32).toFloat()
                         setColor(colorSurfacePill)
                     }
-                elevation = dp(6).toFloat()
+                elevation = dp(8).toFloat()
                 setPadding(dp(8), dp(6), dp(8), dp(6))
             }
 
@@ -1294,38 +1174,68 @@ class NowPlayingSettings : InstrumentedFragment() {
             currentTab = TAB_IDENTIFY
             updateScreenVisibility()
         }
+
+        // History tab wrapped with unread count badge (1:1 screenshot_home)
+        val historyWrap = FrameLayout(ctx)
         navTabHistory = createNavTabIcon(ctx, R.drawable.ic_now_playing_history_tab) {
             currentTab = TAB_HISTORY
             updateScreenVisibility()
         }
+        historyWrap.addView(
+            navTabHistory,
+            FrameLayout.LayoutParams(dp(52), dp(52), Gravity.CENTER),
+        )
+        historyBadgeView =
+            TextView(ctx).apply {
+                setTextColor(colorOnIdentifyCircle)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
+                typeface = Typeface.create("sans-serif", Typeface.BOLD)
+                gravity = Gravity.CENTER
+                background =
+                    GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setColor(colorIdentifyCircle)
+                    }
+                visibility = View.GONE
+            }
+        historyWrap.addView(
+            historyBadgeView,
+            FrameLayout.LayoutParams(dp(18), dp(18), Gravity.TOP or Gravity.END).apply {
+                topMargin = dp(4)
+                marginEnd = dp(4)
+            },
+        )
+
         navTabFavorites = createNavTabIcon(ctx, R.drawable.ic_now_playing_favorite_border) {
             currentTab = TAB_FAVORITES
             updateScreenVisibility()
         }
 
-        pill.addView(navTabIdentify, LinearLayout.LayoutParams(dp(48), dp(44)))
+        pill.addView(navTabIdentify, LinearLayout.LayoutParams(dp(52), dp(52)))
         pill.addView(
-            navTabHistory,
-            LinearLayout.LayoutParams(dp(48), dp(44)).apply { marginStart = dp(6) },
+            historyWrap,
+            LinearLayout.LayoutParams(dp(52), dp(52)).apply { marginStart = dp(8) },
         )
         pill.addView(
             navTabFavorites,
-            LinearLayout.LayoutParams(dp(48), dp(44)).apply { marginStart = dp(6) },
+            LinearLayout.LayoutParams(dp(52), dp(52)).apply { marginStart = dp(8) },
         )
         row.addView(pill)
 
+        // Material 3 Expressive Squircle Quick-Identify FAB (1:1 screenshot_history & favorites)
         quickIdentifyFab =
             ImageView(ctx).apply {
                 setImageResource(R.drawable.ic_now_playing_note)
-                setColorFilter(colorOnSurface)
+                setColorFilter(colorOnFab)
                 scaleType = ImageView.ScaleType.CENTER_INSIDE
-                setPadding(dp(14), dp(14), dp(14), dp(14))
+                setPadding(dp(15), dp(15), dp(15), dp(15))
                 background =
                     GradientDrawable().apply {
-                        shape = GradientDrawable.OVAL
-                        setColor(colorSurfacePill)
+                        shape = GradientDrawable.RECTANGLE
+                        cornerRadius = dp(18).toFloat()
+                        setColor(colorFabSquircle)
                     }
-                elevation = dp(6).toFloat()
+                elevation = dp(8).toFloat()
                 setOnClickListener {
                     currentTab = TAB_IDENTIFY
                     activeResult = null
@@ -1335,11 +1245,31 @@ class NowPlayingSettings : InstrumentedFragment() {
             }
         row.addView(
             quickIdentifyFab,
-            LinearLayout.LayoutParams(dp(56), dp(56)).apply { marginStart = dp(12) },
+            LinearLayout.LayoutParams(dp(58), dp(58)).apply { marginStart = dp(12) },
         )
 
         return row
     }
+
+    private fun createCircularIconButton(
+        ctx: Context,
+        iconRes: Int,
+        tint: Int,
+        bgColor: Int,
+        onClick: (View) -> Unit,
+    ): ImageView =
+        ImageView(ctx).apply {
+            setImageResource(iconRes)
+            setColorFilter(tint)
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+            background =
+                GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(bgColor)
+                }
+            setOnClickListener { onClick(it) }
+        }
 
     private fun createNavTabIcon(ctx: Context, iconRes: Int, onClick: () -> Unit): ImageView =
         ImageView(ctx).apply {
@@ -1385,30 +1315,23 @@ class NowPlayingSettings : InstrumentedFragment() {
         }
 
     private fun updateScreenVisibility() {
-        val showOnboarding = !isSettingUp && (!isFeatureEnabled() || !hasSeenOnboarding())
-        onboardingContainer.visibility = if (showOnboarding) View.VISIBLE else View.GONE
-        setupContainer.visibility = if (isSettingUp) View.VISIBLE else View.GONE
-        setupSpinner.setIdentifying(isSettingUp)
-        mainContainer.visibility = if (!showOnboarding && !isSettingUp) View.VISIBLE else View.GONE
-        if (showOnboarding || isSettingUp) {
-            updateSystemBarIconContrast(forceDarkBackground = false)
-            return
-        }
-
+        mainContainer.visibility = View.VISIBLE
         val showResult = currentTab == TAB_IDENTIFY && activeResult != null
         updateSystemBarIconContrast(forceDarkBackground = showResult)
         identifyContainer.visibility = if (currentTab == TAB_IDENTIFY) View.VISIBLE else View.GONE
-        identifyIdleLayer.visibility = if (showResult) View.GONE else View.VISIBLE
+        identifyHomeLayer.visibility = if (showResult) View.GONE else View.VISIBLE
         identifyResultLayer.visibility = if (showResult) View.VISIBLE else View.GONE
         listContainer.visibility = if (currentTab != TAB_IDENTIFY) View.VISIBLE else View.GONE
 
         if (currentTab == TAB_HISTORY) {
             listHeaderTitle.setText(R.string.now_playing_history_title)
+            searchBarContainer.visibility = View.VISIBLE
             promoCard.visibility = if (promoDismissed) View.GONE else View.VISIBLE
             updatePromoCardText()
             renderHistoryList()
         } else if (currentTab == TAB_FAVORITES) {
             listHeaderTitle.setText(R.string.now_playing_favorites_title)
+            searchBarContainer.visibility = View.GONE
             promoCard.visibility = View.GONE
             renderHistoryList()
         }
@@ -1417,6 +1340,17 @@ class NowPlayingSettings : InstrumentedFragment() {
             if (currentTab != TAB_IDENTIFY || showResult) View.VISIBLE else View.GONE
 
         updateNavHighlight()
+        updateHistoryBadge()
+    }
+
+    private fun updateHistoryBadge() {
+        val count = allHistory.size
+        if (count > 0 && currentTab != TAB_HISTORY) {
+            historyBadgeView.text = if (count > 99) "99" else count.toString()
+            historyBadgeView.visibility = View.VISIBLE
+        } else {
+            historyBadgeView.visibility = View.GONE
+        }
     }
 
     private fun updateNavHighlight() {
@@ -1440,6 +1374,9 @@ class NowPlayingSettings : InstrumentedFragment() {
 
     private fun triggerIdentification() {
         val ctx = context ?: return
+        if (Settings.Secure.getInt(ctx.contentResolver, Settings.Secure.NOW_PLAYING_ENABLED, 0) != 1) {
+            Settings.Secure.putInt(ctx.contentResolver, Settings.Secure.NOW_PLAYING_ENABLED, 1)
+        }
         isIdentifying = true
         identifyButton.setIdentifying(true)
         identifyStatusText.setText(R.string.now_playing_identifying)
@@ -1509,6 +1446,7 @@ class NowPlayingSettings : InstrumentedFragment() {
         if (currentTab != TAB_IDENTIFY) {
             renderHistoryList()
         }
+        updateHistoryBadge()
     }
 
     private fun renderHistoryList() {
@@ -1553,20 +1491,24 @@ class NowPlayingSettings : InstrumentedFragment() {
         var lastSection: String? = null
 
         for (item in filtered) {
-            val section = formatDayGroup(ctx, item.timestamp, dateFormat)
-            if (section != lastSection) {
-                lastSection = section
-                val header =
-                    TextView(ctx).apply {
-                        text = section
-                        setTextColor(colorOnSurfaceSecondary)
-                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
-                        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                        setPadding(dp(4), dp(12), dp(4), dp(8))
-                    }
-                listItemsContainer.addView(header)
+            if (currentTab == TAB_HISTORY) {
+                val section = formatDayGroup(ctx, item.timestamp, dateFormat)
+                if (section != lastSection) {
+                    lastSection = section
+                    val header =
+                        TextView(ctx).apply {
+                            text = section
+                            setTextColor(colorOnSurfaceSecondary)
+                            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                            setPadding(dp(4), dp(14), dp(4), dp(10))
+                        }
+                    listItemsContainer.addView(header)
+                }
             }
-            listItemsContainer.addView(buildSongRow(ctx, item, timeFormat))
+            listItemsContainer.addView(
+                buildSongRow(ctx, item, timeFormat, showTime = currentTab == TAB_HISTORY)
+            )
         }
     }
 
@@ -1587,6 +1529,7 @@ class NowPlayingSettings : InstrumentedFragment() {
         ctx: Context,
         item: SongHistoryItem,
         timeFormat: java.text.DateFormat,
+        showTime: Boolean,
     ): LinearLayout {
         val row =
             LinearLayout(ctx).apply {
@@ -1596,19 +1539,19 @@ class NowPlayingSettings : InstrumentedFragment() {
                 setOnClickListener { NowPlayingMusicAppHelper.openSong(ctx, item) }
             }
 
-        // 48dp rounded album art thumbnail
+        // 56dp rounded album art thumbnail (1:1 screenshot_history & favorites)
         val thumbFrame =
             FrameLayout(ctx).apply {
                 background =
                     GradientDrawable().apply {
                         shape = GradientDrawable.RECTANGLE
-                        cornerRadius = dp(12).toFloat()
+                        cornerRadius = dp(14).toFloat()
                         setColor(colorSurfaceCard)
                     }
                 outlineProvider =
                     object : ViewOutlineProvider() {
                         override fun getOutline(view: View, outline: Outline) {
-                            outline.setRoundRect(0, 0, view.width, view.height, dp(12).toFloat())
+                            outline.setRoundRect(0, 0, view.width, view.height, dp(14).toFloat())
                         }
                     }
                 clipToOutline = true
@@ -1628,7 +1571,7 @@ class NowPlayingSettings : InstrumentedFragment() {
         )
         thumbFrame.addView(
             thumbFallback,
-            FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER),
+            FrameLayout.LayoutParams(dp(26), dp(26), Gravity.CENTER),
         )
         if (item.coverArt.isNotBlank()) {
             NowPlayingMusicAppHelper.loadCoverArt(item.coverArt) { bmp: Bitmap? ->
@@ -1640,10 +1583,10 @@ class NowPlayingSettings : InstrumentedFragment() {
         }
         row.addView(
             thumbFrame,
-            LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(14) },
+            LinearLayout.LayoutParams(dp(56), dp(56)).apply { marginEnd = dp(16) },
         )
 
-        // Title + Artist • Time
+        // Title + Artist (• Time on History)
         val textCol =
             LinearLayout(ctx).apply {
                 orientation = LinearLayout.VERTICAL
@@ -1653,12 +1596,17 @@ class NowPlayingSettings : InstrumentedFragment() {
             TextView(ctx).apply {
                 text = item.title
                 setTextColor(colorOnSurface)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f)
-                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+                typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
             }
-        val timeText = if (item.timestamp > 0L) timeFormat.format(Date(item.timestamp)) else ""
+        val timeText =
+            if (showTime && item.timestamp > 0L) {
+                timeFormat.format(Date(item.timestamp)).lowercase(Locale.getDefault())
+            } else {
+                ""
+            }
         val subtitleStr =
             if (timeText.isNotEmpty() && item.artist.isNotBlank()) {
                 "${item.artist} \u2022 $timeText"
@@ -1669,9 +1617,10 @@ class NowPlayingSettings : InstrumentedFragment() {
             TextView(ctx).apply {
                 text = subtitleStr
                 setTextColor(colorOnSurfaceSecondary)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
+                setPadding(0, dp(2), 0, 0)
             }
         textCol.addView(titleView)
         textCol.addView(subView)
@@ -1863,9 +1812,6 @@ class NowPlayingSettings : InstrumentedFragment() {
         private const val MENU_SHARE = 4
         private const val MENU_REMOVE = 5
 
-        private const val PREFS_NAME = "now_playing_prefs"
-        private const val KEY_ONBOARDING_SEEN = "onboarding_seen"
-        private const val SETUP_DURATION_MS = 1300L
         private const val LISTENING_TIMEOUT_MS = 14_000L
 
         @JvmField

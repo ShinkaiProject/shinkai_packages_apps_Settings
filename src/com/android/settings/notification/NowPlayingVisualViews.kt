@@ -57,8 +57,9 @@ constructor(context: Context, attrs: AttributeSet? = null) : View(context, attrs
     private var rotationAngle = 0f
     private var pulsePhase = 0f
 
-    private var accentColor = Color.parseColor("#6E7075")
-    private var accentSecondaryColor = Color.parseColor("#8D9096")
+    private var accentColor = Color.parseColor("#B6CBB5")
+    private var accentSecondaryColor = Color.parseColor("#C7DAC6")
+    private var iconTintColor = Color.parseColor("#1B2B1B")
 
     private var spinAnimator: ValueAnimator? = null
     private var morphAnimator: ValueAnimator? = null
@@ -66,12 +67,14 @@ constructor(context: Context, attrs: AttributeSet? = null) : View(context, attrs
     init {
         isClickable = true
         isFocusable = true
-        iconDrawable?.setTint(Color.WHITE)
+        iconDrawable?.setTint(iconTintColor)
     }
 
-    fun setColors(primary: Int, secondary: Int) {
+    fun setColors(primary: Int, secondary: Int, iconTint: Int = Color.WHITE) {
         accentColor = primary
         accentSecondaryColor = secondary
+        iconTintColor = iconTint
+        iconDrawable?.setTint(iconTint)
         invalidate()
     }
 
@@ -161,7 +164,7 @@ constructor(context: Context, attrs: AttributeSet? = null) : View(context, attrs
 
         if (showIcon) {
             iconDrawable?.let { icon ->
-                val iconSize = (baseRadius * 0.78f).toInt()
+                val iconSize = (baseRadius * 0.72f).toInt()
                 val left = (cx - iconSize / 2f).toInt()
                 val top = (cy - iconSize / 2f).toInt()
                 icon.setBounds(left, top, left + iconSize, top + iconSize)
@@ -254,5 +257,89 @@ constructor(context: Context, attrs: AttributeSet? = null) : View(context, attrs
             val r = barWidth / 2f
             canvas.drawRoundRect(rect, r, r, barPaint)
         }
+    }
+}
+
+/**
+ * Animated organic Material 3 Expressive Monet blobs background matching Pixel Now Playing 2026
+ * home screen.
+ */
+class ExpressiveBlobsBackgroundView
+@JvmOverloads
+constructor(context: Context, attrs: AttributeSet? = null) : View(context, attrs) {
+
+    private val blobPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val blobPath = Path()
+    private var phase = 0f
+    private var animator: ValueAnimator? = null
+    private var blobColor = Color.argb(40, 255, 255, 255)
+
+    fun setBlobColor(color: Int) {
+        blobColor = color
+        blobPaint.color = color
+        invalidate()
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        if (animator == null) {
+            animator =
+                ValueAnimator.ofFloat(0f, (2.0 * PI).toFloat()).apply {
+                    duration = 16000L
+                    repeatCount = ValueAnimator.INFINITE
+                    interpolator = LinearInterpolator()
+                    addUpdateListener {
+                        phase = it.animatedValue as Float
+                        invalidate()
+                    }
+                    start()
+                }
+        }
+    }
+
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        animator?.cancel()
+        animator = null
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        if (width == 0 || height == 0) return
+        blobPaint.color = blobColor
+        val w = width.toFloat()
+        val h = height.toFloat()
+
+        // Top-left undulating blob
+        drawOrganicBlob(canvas, w * 0.02f, h * 0.22f, w * 0.34f, 4, 0.14f, phase)
+        // Top-center subtle blob
+        drawOrganicBlob(canvas, w * 0.58f, h * 0.04f, w * 0.26f, 3, 0.12f, -phase * 0.8f)
+        // Right mid blob
+        drawOrganicBlob(canvas, w * 0.98f, h * 0.34f, w * 0.30f, 4, 0.10f, phase * 0.7f + 1.2f)
+        // Bottom large organic blob
+        drawOrganicBlob(canvas, w * 0.62f, h * 0.80f, w * 0.44f, 5, 0.13f, -phase * 0.6f + 2.1f)
+    }
+
+    private fun drawOrganicBlob(
+        canvas: Canvas,
+        cx: Float,
+        cy: Float,
+        radius: Float,
+        lobes: Int,
+        amp: Float,
+        angle: Float,
+    ) {
+        blobPath.reset()
+        val steps = 72
+        for (i in 0..steps) {
+            val theta = (i.toDouble() / steps) * 2.0 * PI
+            val wobble = 1.0 + amp * sin(lobes * theta + angle) + (amp * 0.45) * cos((lobes - 1) * theta - angle)
+            val r = radius * wobble
+            val x = (cx + r * cos(theta)).toFloat()
+            val y = (cy + r * sin(theta)).toFloat()
+            if (i == 0) blobPath.moveTo(x, y) else blobPath.lineTo(x, y)
+        }
+        blobPath.close()
+        canvas.drawPath(blobPath, blobPaint)
     }
 }
