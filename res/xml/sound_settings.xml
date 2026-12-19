@@ -167,7 +167,6 @@
         <Preference
             android:key="now_playing_settings"
             android:title="@string/now_playing_title"
-            android:fragment="com.android.settings.notification.NowPlayingSettings"
             android:order="-105"
             settings:controller="com.android.settings.notification.NowPlayingPreferenceController"
             settings:keywords="@string/keywords_now_playing" />
