@@ -3477,6 +3477,10 @@
     <!-- Now Playing settings strings -->
     <string name="now_playing_title">Now Playing</string>
     <string name="now_playing_main_switch_title">Identify songs playing nearby</string>
+    <string name="now_playing_lockscreen_button_title">Show identify button on lock screen</string>
+    <string name="now_playing_lockscreen_button_summary">Tap the search button on the lock screen to identify music playing nearby</string>
+    <string name="now_playing_auto_detect_title">Auto-identify on lock screen</string>
+    <string name="now_playing_auto_detect_summary">Automatically listen briefly when the lock screen wakes up</string>
     <string name="keywords_now_playing">now playing, music, song, recognize, shazam, identify, spotify, apple music, youtube music</string>
     <!-- [CHAR LIMIT=30] Display settings screen, setting option name to change whether the always-on ambient display feature is enabled. -->
     <string name="doze_always_on_title2">Always-on display</string>
