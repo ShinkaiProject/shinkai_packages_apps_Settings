@@ -165,6 +165,7 @@ public class CategoryManager {
             mergeSecurityPrivacyKeys(context, mTileByComponentCache, mCategoryByKeyMap);
             sortCategories(context, mCategoryByKeyMap);
             filterDuplicateTiles(mCategoryByKeyMap);
+            filterSuppressedTiles(mCategoryByKeyMap);
             if (firstLoading) {
                 logTiles(context);
 
@@ -308,6 +309,26 @@ public class CategoryManager {
                     } else {
                         components.add(tileComponent);
                     }
+                }
+            }
+        }
+    }
+
+    private void filterSuppressedTiles(Map<String, DashboardCategory> categoryByKeyMap) {
+        for (DashboardCategory category : categoryByKeyMap.values()) {
+            final int count = category.getTilesCount();
+            for (int i = count - 1; i >= 0; i--) {
+                final Tile tile = category.getTile(i);
+                if (!"com.google.android.as".equals(tile.getPackageName())) {
+                    continue;
+                }
+                final String component = tile.getComponentName();
+                if (component == null) {
+                    continue;
+                }
+                final String lower = component.toLowerCase();
+                if (lower.contains("ambientmusic") || lower.contains("nowplaying")) {
+                    category.removeTile(i);
                 }
             }
         }
