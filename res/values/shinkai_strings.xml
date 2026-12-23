@@ -80,6 +80,10 @@
     <string name="allow_downgrade_title">Allow application downgrade</string>
     <string name="allow_downgrade_summary">Allow downgrading system applications, which may result in crashes and data loss</string>
 
+    <!-- Disable signature verification (CorePatch) -->
+    <string name="pm_signature_bypass_title">Disable signature verification</string>
+    <string name="pm_signature_bypass_summary">Allow installing modified or differently signed apps over existing ones. Keep off when not needed.</string>
+
     <!-- backup -->
     <string name="local_app_backup_restore_title">Local app backup and restore</string>
     <string name="local_app_backup_restore_summary">Save APKs and app data as normal tar archives in internal storage</string>

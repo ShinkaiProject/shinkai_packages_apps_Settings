@@ -18,6 +18,13 @@
         android:summary="@string/miscellaneous_app_downgrade_summary"
         android:defaultValue="false" />
 
+    <!-- Disable signature verification (CorePatch) -->
+    <com.custom.settings.preferences.SystemPropertySwitchPreference
+        android:key="persist.sys.pm.signature_bypass"
+        android:title="@string/pm_signature_bypass_title"
+        android:summary="@string/pm_signature_bypass_summary"
+        android:defaultValue="false" />
+
     <!-- Block PairIP license check -->
     <com.custom.settings.preferences.SystemPropertySwitchPreference
         android:key="persist.sys.pairip.activity.block"
