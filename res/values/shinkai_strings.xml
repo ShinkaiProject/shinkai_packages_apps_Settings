@@ -99,4 +99,15 @@
     <!-- Flash SMS -->
     <string name="disable_flash_sms_title">Disable Flash SMS</string>
     <string name="disable_flash_sms_summary">Converts full-screen flash messages into standard text SMS.</string>
+
+    <!-- Battery stats reset mode -->
+    <string name="battery_stats_reset_mode_title">Battery stats reset</string>
+    <string-array name="battery_stats_reset_mode_entries" translatable="false">
+        <item>Default (90% or significant charge)</item>
+        <item>Full charge only (100%)</item>
+    </string-array>
+    <string-array name="battery_stats_reset_mode_values" translatable="false">
+        <item>0</item>
+        <item>1</item>
+    </string-array>
 </resources>

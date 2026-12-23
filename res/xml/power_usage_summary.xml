@@ -81,6 +81,13 @@
             android:summary="@string/lockscreen_battery_info_summary"
             android:defaultValue="true"
             settings:controller="com.android.settings.fuelgauge.LockscreenBatteryInfoPreferenceController" />
+        <ListPreference
+            android:key="battery_stats_reset_mode"
+            android:title="@string/battery_stats_reset_mode_title"
+            android:entries="@array/battery_stats_reset_mode_entries"
+            android:entryValues="@array/battery_stats_reset_mode_values"
+            android:defaultValue="0"
+            settings:controller="com.android.settings.fuelgauge.BatteryStatsResetModePreferenceController" />
     </com.android.settingslib.widget.UntitledPreferenceCategory>
 
     <Preference
