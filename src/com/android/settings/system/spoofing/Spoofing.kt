@@ -12,6 +12,7 @@ import android.content.pm.PackageManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemProperties
 import android.provider.Settings
 import android.util.Log
 import android.view.LayoutInflater
@@ -116,6 +117,8 @@ class Spoofing : SettingsPreferenceFragment() {
 
         private const val TRICKYSTORE_ENABLED_KEY = "spoof_trickystore_enabled"
         private const val PIF_ENABLED_KEY = "spoof_pif_enabled"
+        private const val TRICKYSTORE_DEFAULT_PROP = "ro.custom.spoof.trickystore"
+        private const val PIF_DEFAULT_PROP = "ro.custom.spoof.pif"
         private const val PI_PHOTOS_SPOOF = "pi_photos_spoof"
         private const val PI_SNAPCHAT_SPOOF = "pi_snapchat_spoof"
 
@@ -151,11 +154,15 @@ class Spoofing : SettingsPreferenceFragment() {
             val photosInstalled = remember { isInstalled(context, PHOTOS_PACKAGE) }
             val snapInstalled = remember { isInstalled(context, SNAPCHAT_PACKAGE) }
 
+            val defaultTs = if (SystemProperties.getBoolean(TRICKYSTORE_DEFAULT_PROP, true)) 1 else 0
+            val defaultPif = if (SystemProperties.getBoolean(PIF_DEFAULT_PROP, true)) 1 else 0
             var tsEnabled by remember(refreshKey) {
-                mutableStateOf(Settings.System.getInt(resolver, TRICKYSTORE_ENABLED_KEY, 1) != 0)
+                mutableStateOf(
+                    Settings.System.getInt(resolver, TRICKYSTORE_ENABLED_KEY, defaultTs) != 0)
             }
             var pifEnabled by remember(refreshKey) {
-                mutableStateOf(Settings.System.getInt(resolver, PIF_ENABLED_KEY, 1) != 0)
+                mutableStateOf(
+                    Settings.System.getInt(resolver, PIF_ENABLED_KEY, defaultPif) != 0)
             }
             var photosSpoof by remember(refreshKey) {
                 mutableStateOf(Settings.Secure.getInt(resolver, PI_PHOTOS_SPOOF, 1) != 0)

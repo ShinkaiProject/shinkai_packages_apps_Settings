@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.FileOpen
+import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.VpnKey
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -50,6 +51,10 @@ internal class TsUiState {
     var enabled by mutableStateOf(true)
     var keyboxExists by mutableStateOf(false)
     var targetCount by mutableStateOf(0)
+    var autoTarget by mutableStateOf(true)
+
+    /** Notifications when the keybox is revoked, about to expire or expired (frameworks KeyboxAlerts). */
+    var keyboxAlerts by mutableStateOf(true)
 
     var fetchEnabled by mutableStateOf(true)
     var fetchSummary by mutableStateOf("")
@@ -59,6 +64,9 @@ internal class TsUiState {
     var revocationTone by mutableStateOf(ExpressiveTone.Neutral)
     var revocationSummary by mutableStateOf("")
     var revocationChecking by mutableStateOf(false)
+
+    /** Offline description of the installed keybox, null without one or when unreadable. */
+    var details by mutableStateOf<KeyboxDetails.Result?>(null)
 
     var verificationSummary by mutableStateOf("")
     var patchSummary by mutableStateOf("")
@@ -73,15 +81,23 @@ internal class TsUiState {
     var rkpChanging by mutableStateOf(false)
     var rkpCanProvision by mutableStateOf(false)
     var rkpStatus by mutableStateOf("")
+    var rkpCertificates by mutableStateOf("")
+    var rkpConflicts by mutableStateOf("")
+
+    /** Redacted request health report from the framework, null when there is none to share. */
+    var rkpDiagnostics by mutableStateOf<String?>(null)
 }
 
 internal interface TsActions {
     fun onEnabledChange(enabled: Boolean)
     fun onFetchKeybox()
     fun onImportKeybox()
+    fun onExportKeybox()
     fun onDeleteKeybox()
     fun onCheckRevocation()
     fun onManageTargets()
+    fun onAutoTargetChange(enabled: Boolean)
+    fun onKeyboxAlertsChange(enabled: Boolean)
     fun onImportTargets()
     fun onEditPatch()
 
@@ -101,6 +117,7 @@ internal interface TsActions {
 
     fun onRkpEnabledChange(enabled: Boolean)
     fun onRkpProvision()
+    fun onRkpDiagnostics()
 }
 
 @Composable
@@ -164,6 +181,14 @@ internal fun TrickyStoreContent(state: TsUiState, actions: TsActions) {
                                 onClick = actions::onImportKeybox,
                             ),
                         )
+                        add(
+                            ExpressiveAction(
+                                stringResource(R.string.action_export),
+                                Icons.Rounded.Save,
+                                enabled = state.keyboxExists || state.rkpActive,
+                                onClick = actions::onExportKeybox,
+                            ),
+                        )
                         if (!state.rkpEnabled) {
                             add(
                                 ExpressiveAction(
@@ -203,6 +228,32 @@ internal fun TrickyStoreContent(state: TsUiState, actions: TsActions) {
                                 summary = state.rkpStatus,
                             )
                         }
+                        item {
+                            ExpressiveNavRow(
+                                title = stringResource(R.string.ts_rkp_certificates),
+                                summary = state.rkpCertificates,
+                            )
+                        }
+                        item {
+                            ExpressiveNavRow(
+                                title = stringResource(R.string.ts_rkp_integrity),
+                                summary = stringResource(R.string.ts_rkp_integrity_not_checked),
+                            )
+                        }
+                        item {
+                            ExpressiveNavRow(
+                                title = stringResource(R.string.ts_rkp_conflicts),
+                                summary = state.rkpConflicts,
+                            )
+                        }
+                        item {
+                            ExpressiveNavRow(
+                                title = stringResource(R.string.ts_rkp_diagnostics),
+                                summary = stringResource(R.string.ts_rkp_diagnostics_summary),
+                                enabled = state.rkpDiagnostics != null,
+                                onClick = actions::onRkpDiagnostics,
+                            )
+                        }
                     }
                 }
 
@@ -218,7 +269,19 @@ internal fun TrickyStoreContent(state: TsUiState, actions: TsActions) {
                                 onClick = actions::onCheckRevocation,
                             )
                         }
+                        item {
+                            ExpressiveSwitchRow(
+                                titleText = stringResource(R.string.ts_keybox_alerts),
+                                summaryText = stringResource(R.string.ts_keybox_alerts_summary),
+                                isChecked = state.keyboxAlerts,
+                                onChange = actions::onKeyboxAlertsChange,
+                            )
+                        }
                     }
+                }
+
+                ExpressiveAnimatedVisibility(visible = state.details != null) {
+                    state.details?.let { TsKeyboxDetails(it) }
                 }
 
                 ExpressiveGroup(title = stringResource(R.string.ts_target_configuration)) {
@@ -229,6 +292,14 @@ internal fun TrickyStoreContent(state: TsUiState, actions: TsActions) {
                                 stringResource(R.string.ts_target_apps_count, state.targetCount)
                             else stringResource(R.string.ts_no_targets),
                             onClick = actions::onManageTargets,
+                        )
+                    }
+                    item {
+                        ExpressiveSwitchRow(
+                            titleText = stringResource(R.string.ts_auto_target),
+                            summaryText = stringResource(R.string.ts_auto_target_summary),
+                            isChecked = state.autoTarget,
+                            onChange = actions::onAutoTargetChange,
                         )
                     }
                     item {
@@ -257,6 +328,99 @@ internal fun TrickyStoreContent(state: TsUiState, actions: TsActions) {
             }
         }
     }
+}
+
+@Composable
+private fun TsKeyboxDetails(details: KeyboxDetails.Result) {
+    ExpressiveGroup(
+        title = stringResource(R.string.ts_kb_details_title),
+        collapsible = true,
+    ) {
+        item {
+            ExpressiveValueRow(
+                label = stringResource(R.string.ts_kb_manufacturer),
+                value = details.manufacturer ?: stringResource(R.string.ts_kb_manufacturer_unknown),
+                note = when (details.manufacturerSource) {
+                    KeyboxDetails.ManufacturerSourceKind.RKP ->
+                        stringResource(R.string.ts_kb_source_rkp)
+                    KeyboxDetails.ManufacturerSourceKind.SUBJECT ->
+                        details.issuerOrganisation
+                            ?.let { stringResource(R.string.ts_kb_source_subject_org, it) }
+                            ?: stringResource(R.string.ts_kb_source_subject)
+                    KeyboxDetails.ManufacturerSourceKind.NONE ->
+                        details.issuerOrganisation
+                            ?.let { stringResource(R.string.ts_kb_source_org_only, it) }
+                            ?: stringResource(R.string.ts_kb_source_none)
+                },
+            )
+        }
+        details.teeVendor?.let { vendor ->
+            item {
+                ExpressiveValueRow(label = stringResource(R.string.ts_kb_tee_vendor), value = vendor)
+            }
+        }
+        item {
+            val software = KeyboxDetails.SecurityLevel.SOFTWARE in details.securityLevels
+            ExpressiveValueRow(
+                label = stringResource(R.string.ts_kb_security_level),
+                value = details.securityLevels
+                    .map { stringResource(securityLevelLabel(it)) }
+                    .joinToString(" \u00b7 "),
+                note = stringResource(
+                    if (software) R.string.ts_kb_level_software_note else R.string.ts_kb_level_note),
+            )
+        }
+        item {
+            ExpressiveValueRow(
+                label = stringResource(R.string.ts_kb_root),
+                value = details.rootLabels.joinToString(" \u00b7 ")
+                    .ifEmpty { stringResource(R.string.ts_kb_root_unknown) },
+            )
+        }
+        details.keys.forEach { key ->
+            val rkp = key.rkp ?: return@forEach
+            item {
+                ExpressiveValueRow(
+                    label = stringResource(R.string.ts_kb_rkp_title, key.algorithm),
+                    value = listOfNotNull(rkp.manufacturer, rkp.validatedEntity)
+                        .joinToString(" \u00b7 ")
+                        .ifEmpty { stringResource(R.string.ts_kb_manufacturer_unknown) },
+                    note = listOfNotNull(
+                        rkp.certsIssued?.let { stringResource(R.string.ts_kb_rkp_certs, it) },
+                        rkp.issue?.let { stringResource(R.string.ts_kb_rkp_issue, it) },
+                    ).joinToString("\n").ifEmpty { null },
+                )
+            }
+        }
+        details.keys.forEach { key ->
+            key.certs.forEachIndexed { index, cert ->
+                item {
+                    val role = when {
+                        index == 0 -> R.string.ts_kb_cert_attest_key
+                        cert.isRoot -> R.string.ts_kb_cert_root
+                        else -> R.string.ts_kb_cert_intermediate
+                    }
+                    ExpressiveValueRow(
+                        label = stringResource(role, key.algorithm, cert.publicKey),
+                        value = cert.subject,
+                        note = stringResource(
+                            R.string.ts_kb_cert_note,
+                            cert.serialHex,
+                            KeyboxDetails.formatDate(cert.notBefore),
+                            KeyboxDetails.formatDate(cert.notAfter),
+                        ),
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun securityLevelLabel(level: KeyboxDetails.SecurityLevel): Int = when (level) {
+    KeyboxDetails.SecurityLevel.STRONGBOX -> R.string.ts_kb_level_strongbox
+    KeyboxDetails.SecurityLevel.TEE -> R.string.ts_kb_level_tee
+    KeyboxDetails.SecurityLevel.SOFTWARE -> R.string.ts_kb_level_software
+    KeyboxDetails.SecurityLevel.UNKNOWN -> R.string.ts_kb_level_unknown
 }
 
 @Composable
