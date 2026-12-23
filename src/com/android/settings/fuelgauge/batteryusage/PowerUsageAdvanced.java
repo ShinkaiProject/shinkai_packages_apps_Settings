@@ -44,6 +44,7 @@ import com.android.internal.content.PackageMonitor;
 import com.android.settings.R;
 import com.android.settings.SettingsActivity;
 import com.android.settings.fuelgauge.BatteryBroadcastReceiver;
+import com.android.settings.fuelgauge.BatteryStatsResetModePreferenceController;
 import com.android.settings.fuelgauge.PowerUsageFeatureProvider;
 import com.android.settings.overlay.FeatureFactory;
 import com.android.settings.search.BaseSearchIndexProvider;
@@ -296,8 +297,21 @@ public class PowerUsageAdvanced extends PowerUsageBase {
                 mBatteryChartPreferenceController.getSlotInformation(
                         /* isAccessibilityText= */ true);
         final BatteryDiffData slotUsageData = mBatteryUsageMap.get(dailyIndex).get(hourlyIndex);
+        final long displayTime;
+        if (slotInformation == null
+                && BatteryStatsResetModePreferenceController.isResetOnFullChargeOnly(
+                        getContext())) {
+            displayTime =
+                    slotUsageData != null && slotUsageData.getStartTimestamp() > 0L
+                            ? Math.max(
+                                    0L,
+                                    System.currentTimeMillis() - slotUsageData.getStartTimestamp())
+                            : 0L;
+        } else {
+            displayTime = slotUsageData != null ? slotUsageData.getScreenOnTime() : 0L;
+        }
         mScreenOnTimeController.handleScreenOnTimeUpdated(
-                slotUsageData != null ? slotUsageData.getScreenOnTime() : 0L,
+                displayTime,
                 slotInformation,
                 accessibilitySlotInformation);
         // Hide card tips if the related highlight slot was clicked.

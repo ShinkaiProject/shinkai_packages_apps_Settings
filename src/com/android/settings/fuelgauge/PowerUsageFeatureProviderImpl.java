@@ -231,6 +231,9 @@ public class PowerUsageFeatureProviderImpl implements PowerUsageFeatureProvider 
 
     @Override
     public String getFullChargeIntentAction() {
+        if (BatteryStatsResetModePreferenceController.isResetOnFullChargeOnly(mContext)) {
+            return Intent.ACTION_POWER_DISCONNECTED;
+        }
         return Intent.ACTION_BATTERY_LEVEL_CHANGED;
     }
 

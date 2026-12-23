@@ -29,6 +29,7 @@ import com.android.internal.annotations.VisibleForTesting;
 import com.android.settings.R;
 import com.android.settings.Utils;
 import com.android.settings.core.BasePreferenceController;
+import com.android.settings.fuelgauge.BatteryStatsResetModePreferenceController;
 import com.android.settings.fuelgauge.BatteryUtils;
 import com.android.settingslib.widget.SettingsThemeHelper;
 
@@ -81,14 +82,18 @@ public class ScreenOnTimeController extends BasePreferenceController {
 
     @VisibleForTesting
     void showCategoryTitle(String slotTimestamp, String accessibilitySlotTimestamp) {
+        final String fullChargeTitle =
+                BatteryStatsResetModePreferenceController.isResetOnFullChargeOnly(mPrefContext)
+                        ? mPrefContext.getString(R.string.time_category_last_full_charge)
+                        : mScreenTimeCategoryLastFullChargeText;
         final String displayTitle =
                 slotTimestamp == null
-                        ? mScreenTimeCategoryLastFullChargeText
+                        ? fullChargeTitle
                         : mPrefContext.getString(
                                 R.string.screen_time_category_for_slot, slotTimestamp);
         final String accessibilityTitle =
                 accessibilitySlotTimestamp == null
-                        ? mScreenTimeCategoryLastFullChargeText
+                        ? fullChargeTitle
                         : mPrefContext.getString(
                                 R.string.screen_time_category_for_slot, accessibilitySlotTimestamp);
         mRootPreference.setTitle(Utils.createAccessibleSequence(displayTitle, accessibilityTitle));
