@@ -28,19 +28,14 @@ public class BatteryStatsResetModePreferenceController extends BasePreferenceCon
             final String value = String.valueOf(
                     SystemProperties.getInt(PROP_RESET_ON_FULL_ONLY, 0));
             listPreference.setValue(value);
-            listPreference.setSummary(listPreference.getEntry());
         }
     }
 
     @Override
     public boolean onPreferenceChange(Preference preference, Object newValue) {
-        if (preference instanceof ListPreference listPreference) {
+        if (preference instanceof ListPreference) {
             final String value = String.valueOf(newValue);
             SystemProperties.set(PROP_RESET_ON_FULL_ONLY, value);
-            final int index = listPreference.findIndexOfValue(value);
-            if (index >= 0) {
-                listPreference.setSummary(listPreference.getEntries()[index]);
-            }
             return true;
         }
         return false;
