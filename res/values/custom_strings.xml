@@ -755,8 +755,6 @@
     <string name="user_select_spoofing_profile_title">Select spoofing profile</string>
     <string name="user_selectable_app_spoofing_summary">Spoof device properties for specific apps and games</string>
     <string name="user_selectable_app_spoofing_title">App and game spoofing</string>
-    <string name="ts_rkp_auto_paused">%1$s Automatic provisioning is paused. Check the cause, then use Generate keybox after the retry delay.</string>
-    <string name="ts_rkp_provision_summary">Request a replacement after the retry delay, or resume paused automatic provisioning. Server refusals cannot be retried here. Requires compatible Qualcomm firmware.</string>
     <string name="ts_rkp_not_registered">The provisioning server reports that this device is not registered (HTTP %1$d). Requests are blocked. Contact the device maker or provisioning provider; repeated attempts cannot resolve this response.</string>
     <string name="ts_rkp_request_refused">The provisioning server refused this request (HTTP %1$d). Requests are blocked. Contact the provisioning provider to resolve the refusal.</string>
     <string name="ts_rkp_certificate_expired">The returned certificates have expired. Check the device date and time. The existing keybox was kept.</string>
