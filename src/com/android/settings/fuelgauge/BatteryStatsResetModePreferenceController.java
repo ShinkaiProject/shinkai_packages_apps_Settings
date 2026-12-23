@@ -34,13 +34,12 @@ public class BatteryStatsResetModePreferenceController extends BasePreferenceCon
                     mContext.getContentResolver(), KEY_RESET_ON_FULL_ONLY, 0);
             final String value = String.valueOf(mode);
             listPreference.setValue(value);
-            listPreference.setSummary(listPreference.getEntry());
         }
     }
 
     @Override
     public boolean onPreferenceChange(Preference preference, Object newValue) {
-        if (preference instanceof ListPreference listPreference) {
+        if (preference instanceof ListPreference) {
             final String value = String.valueOf(newValue);
             final int intValue;
             try {
@@ -50,10 +49,6 @@ public class BatteryStatsResetModePreferenceController extends BasePreferenceCon
             }
             Settings.Global.putInt(
                     mContext.getContentResolver(), KEY_RESET_ON_FULL_ONLY, intValue);
-            final int index = listPreference.findIndexOfValue(value);
-            if (index >= 0) {
-                listPreference.setSummary(listPreference.getEntries()[index]);
-            }
             return true;
         }
         return false;

@@ -87,6 +87,7 @@
             android:entries="@array/battery_stats_reset_mode_entries"
             android:entryValues="@array/battery_stats_reset_mode_values"
             android:defaultValue="0"
+            settings:useSimpleSummaryProvider="true"
             settings:controller="com.android.settings.fuelgauge.BatteryStatsResetModePreferenceController" />
     </com.android.settingslib.widget.UntitledPreferenceCategory>
 
