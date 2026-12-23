@@ -26,11 +26,11 @@
         android:defaultValue="false" />
 
     <!-- Floating rotation button -->
-    <com.custom.settings.preferences.SystemSettingSwitchPreference
-        android:key="enable_rotation_button"
+    <com.custom.settings.preferences.SecureSettingSwitchPreference
+        android:key="show_rotation_suggestions"
         android:title="@string/floating_rotation_button_title"
         android:summary="@string/floating_rotation_button_summary"
-        android:defaultValue="true" />   
+        android:defaultValue="true" />
 
     <!-- Disable flash sms -->
     <com.custom.settings.preferences.SystemSettingSwitchPreference
