@@ -115,6 +115,12 @@
             android:fragment="com.android.settings.gestures.SystemNavigationGestureSettings"
             settings:controller="com.android.settings.gestures.SystemNavigationPreferenceController"/>
 
+        <Preference
+            android:key="quick_settings"
+            android:title="@string/quick_settings_title"
+            android:summary="@string/quick_settings_summary"
+            android:fragment="com.android.settings.display.QuickSettings"/>
+
     </PreferenceCategory>
 
     <PreferenceCategory

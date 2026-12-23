@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     Copyright (C) 2026 The LineageOS Project
+
+     Licensed under the Apache License, Version 2.0 (the "License");
+     you may not use this file except in compliance with the License.
+     You may obtain a copy of the License at
+
+          http://www.apache.org/licenses/LICENSE-2.0
+
+     Unless required by applicable law or agreed to in writing, software
+     distributed under the License is distributed on an "AS IS" BASIS,
+     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+     See the License for the specific language governing permissions and
+     limitations under the License.
+-->
+<PreferenceScreen
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:key="quick_settings_screen"
+    android:title="@string/quick_settings_title">
+
+    <PreferenceCategory
+        android:key="qs_media_player_category"
+        android:title="@string/qs_media_player_category">
+
+        <SwitchPreferenceCompat
+            android:key="qs_compact_media_player_mode"
+            android:title="@string/qs_compact_media_player_mode_title"
+            android:summary="@string/qs_compact_media_player_mode_summary"
+            android:persistent="false" />
+
+        <ListPreference
+            android:key="qs_media_player_position"
+            android:title="@string/qs_media_player_position_title"
+            android:entries="@array/qs_media_player_position_entries"
+            android:entryValues="@array/qs_media_player_position_values"
+            android:defaultValue="0"
+            android:persistent="false" />
+
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        android:key="qs_brightness_slider_category"
+        android:title="@string/qs_brightness_slider_category">
+
+        <ListPreference
+            android:key="qs_show_brightness_slider"
+            android:title="@string/qs_show_brightness_slider_title"
+            android:entries="@array/qs_slider_mode_entries"
+            android:entryValues="@array/qs_slider_mode_values"
+            android:defaultValue="1"
+            android:persistent="false" />
+
+        <ListPreference
+            android:key="qs_brightness_slider_position"
+            android:title="@string/qs_brightness_slider_position_title"
+            android:entries="@array/qs_slider_position_entries"
+            android:entryValues="@array/qs_slider_position_values"
+            android:defaultValue="0"
+            android:persistent="false" />
+
+        <SwitchPreferenceCompat
+            android:key="qs_show_auto_brightness"
+            android:title="@string/qs_show_auto_brightness_title"
+            android:summary="@string/qs_show_auto_brightness_summary"
+            android:persistent="false" />
+
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        android:key="qs_volume_slider_category"
+        android:title="@string/qs_volume_slider_category">
+
+        <ListPreference
+            android:key="qs_show_volume_slider"
+            android:title="@string/qs_show_volume_slider_title"
+            android:entries="@array/qs_slider_mode_entries"
+            android:entryValues="@array/qs_slider_mode_values"
+            android:defaultValue="0"
+            android:persistent="false" />
+
+        <ListPreference
+            android:key="qs_volume_slider_position"
+            android:title="@string/qs_volume_slider_position_title"
+            android:entries="@array/qs_slider_position_entries"
+            android:entryValues="@array/qs_slider_position_values"
+            android:defaultValue="0"
+            android:persistent="false" />
+
+        <SwitchPreferenceCompat
+            android:key="qs_show_ringer_mode"
+            android:title="@string/qs_show_ringer_mode_title"
+            android:summary="@string/qs_show_ringer_mode_summary"
+            android:persistent="false" />
+
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        android:key="qs_data_usage_category"
+        android:title="@string/qs_data_usage_category">
+
+        <SwitchPreferenceCompat
+            android:key="qs_show_data_usage_tile"
+            android:title="@string/qs_show_data_usage_tile_title"
+            android:summary="@string/qs_show_data_usage_tile_summary"
+            android:persistent="false" />
+
+        <ListPreference
+            android:key="qs_data_usage_cycle"
+            android:title="@string/qs_data_usage_cycle_title"
+            android:entries="@array/qs_data_usage_cycle_entries"
+            android:entryValues="@array/qs_data_usage_cycle_values"
+            android:defaultValue="0"
+            android:persistent="false" />
+
+    </PreferenceCategory>
+
+</PreferenceScreen>
