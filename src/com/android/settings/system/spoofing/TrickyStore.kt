@@ -11,7 +11,9 @@ import android.app.Activity
 import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.os.SystemProperties
 import android.os.UserHandle
 import android.view.LayoutInflater
 import android.view.View
@@ -35,6 +37,7 @@ import com.android.settings.R
 import com.android.settings.SettingsPreferenceFragment
 import java.io.BufferedReader
 import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.io.InputStreamReader
 import java.io.StringReader
 import java.net.HttpURLConnection
@@ -50,6 +53,7 @@ import java.util.concurrent.TimeUnit
 import java.util.regex.Pattern
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -81,6 +85,7 @@ class TrickyStore : SettingsPreferenceFragment() {
 
     // Revision of the last device RKP keybox seen by the poll loop.
     private var lastDuckRkpRevision = -1L
+    private var detailsJob: Job? = null
     // Set once the framework has reported device RKP as unavailable on this device.
     private var duckRkpUnsupported = false
 
@@ -122,6 +127,7 @@ class TrickyStore : SettingsPreferenceFragment() {
         private const val KEYBOX_SOURCE_OFFICIAL     = "official"
         private const val KEYBOX_SOURCE_USER         = "user"
         private const val TARGET_KEY                 = TrickyStoreAppSettings.TARGET_KEY
+        private const val MAX_TARGETS_BYTES          = 256 * 1024
         internal const val PATCH_KEY                 = "spoof_trickystore_patch"
         // The patch level keys the framework reads, in both the text and the JSON format.
         private val PATCH_KEYS = setOf("system", "vendor", "boot", "all")
@@ -136,6 +142,9 @@ class TrickyStore : SettingsPreferenceFragment() {
         private val CACHE_TRUST_WINDOW_MS = TimeUnit.DAYS.toMillis(7)
 
         private const val TRICKYSTORE_ENABLED_KEY    = "spoof_trickystore_enabled"
+        private const val TRICKYSTORE_DEFAULT_PROP   = "ro.custom.spoof.trickystore"
+        private const val AUTO_TARGET_KEY            = "spoof_trickystore_auto_target"
+        private const val KEYBOX_ALERTS_KEY          = "spoof_trickystore_keybox_alerts"
         private const val DUCK_RKP_ENABLED_KEY       = "spoof_duck_rkp_enabled"
 
         private const val VENDING_PACKAGE            = "com.android.vending"
@@ -154,7 +163,7 @@ class TrickyStore : SettingsPreferenceFragment() {
             "https://gitea.com/Evolution-X/keybox/raw/branch/main/keybox.xml"
 
         /** Warn user when the leaf cert expires within this window. */
-        private val EXPIRY_WARN_MS = TimeUnit.DAYS.toMillis(14)
+        private val EXPIRY_WARN_MS = TimeUnit.DAYS.toMillis(7)
 
         /**
          * Puts the spoofing settings back to a fresh-install state: the PIF
@@ -186,7 +195,10 @@ class TrickyStore : SettingsPreferenceFragment() {
 
     private val isTrickyStoreEnabled: Boolean
         get() = Settings.System.getInt(
-            requireContext().contentResolver, TRICKYSTORE_ENABLED_KEY, 1) != 0
+            requireContext().contentResolver,
+            TRICKYSTORE_ENABLED_KEY,
+            if (SystemProperties.getBoolean(TRICKYSTORE_DEFAULT_PROP, true)) 1 else 0,
+        ) != 0
 
     // ---- Activity-result launchers ------------------------------------------
 
@@ -195,44 +207,126 @@ class TrickyStore : SettingsPreferenceFragment() {
     ) { result ->
         isKeyboxPickerOpen = false
         if (result.resultCode != Activity.RESULT_OK) return@registerForActivityResult
-        result.data?.data?.let { uri ->
-            val ctx = requireContext()
-            lifecycleScope.launch {
-                try {
-                    val bytes = withContext(Dispatchers.IO) {
-                        ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                            ?: ByteArray(0)
-                    }
-                    // Dry run of the framework's own loader: refuse a keybox it would reject
-                    // instead of storing something that silently never takes effect.
-                    val problem = withContext(Dispatchers.IO) {
-                        KeyBoxManager.validate(bytes.toString(Charsets.UTF_8))
-                    }
-                    if (!isAdded) return@launch
-                    if (problem != null) {
-                        toast(getString(R.string.ts_fetch_keybox_failed, problem))
-                        return@launch
-                    }
-                    val encoded = Base64.encodeToString(bytes, Base64.NO_WRAP)
-                    Settings.Secure.putString(ctx.contentResolver, KEYBOX_KEY, encoded)
-                    Settings.Secure.putString(
-                        ctx.contentResolver, KEYBOX_SOURCE_KEY, KEYBOX_SOURCE_USER)
-                    saveLastFetchedTimestamp()
-                    killGms()
-                    toast(getString(R.string.ts_keybox_imported))
-                    currentRevocationStatus = RevocationStatus.UNKNOWN
-                    currentRevocationReason = ""
-                    Settings.Secure.putString(
-                        ctx.contentResolver, LAST_REVOCATION_STATUS_KEY, "")
-                    refreshStatus()
-                    offerWipeAfterCheck = true
-                    checkKeyboxRevocation()
-                } catch (e: Exception) {
-                    if (isAdded) toast(getString(R.string.ts_failed, e.message ?: ""))
+        result.data?.data?.let { uri -> importKeybox(uri) }
+    }
+
+    private val keyboxExport = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode != Activity.RESULT_OK) return@registerForActivityResult
+        val uri = result.data?.data ?: return@registerForActivityResult
+        val ctx = requireContext()
+        val generated = ui.rkpActive
+        lifecycleScope.launch {
+            try {
+                val xml = withContext(Dispatchers.IO) { exportableKeybox(ctx, generated) }
+                withContext(Dispatchers.IO) {
+                    ctx.contentResolver.openOutputStream(uri)?.use { stream ->
+                        stream.write(xml.toByteArray(Charsets.UTF_8))
+                    } ?: throw IllegalArgumentException("Could not save the keybox")
+                }
+                if (isAdded) toast(getString(R.string.ts_keybox_exported))
+            } catch (e: Exception) {
+                if (isAdded) {
+                    toast(getString(R.string.ts_keybox_extract_failed, e.message ?: ""))
                 }
             }
         }
     }
+
+    /**
+     * The stored keybox, reduced to the document Tricky Store loads. The same
+     * check runs on import, so a saved file is accepted on another phone.
+     */
+    private fun exportableKeybox(context: Context, generated: Boolean): String {
+        // Device RKP keeps its keybox in the framework, not in Settings.
+        val stored = if (generated) {
+            ActivityManager.getService().spoofTrickyStoreKeyBox
+        } else {
+            Settings.Secure.getString(context.contentResolver, KEYBOX_KEY)
+        }
+        val decoded = TrickyStoreService.decodeKeybox(stored ?: "")
+            ?: throw IllegalArgumentException("No keybox is stored")
+        val xml = KeyBoxManager.extract(decoded.toByteArray(Charsets.UTF_8))
+        val problem = KeyBoxManager.validate(xml)
+        if (problem != null) throw IllegalArgumentException(problem)
+        return xml
+    }
+
+    /**
+     * Keybox management and Duck RKP share this importer. A plain keybox XML file
+     * is stored as that document. A capture is reduced to the keybox XML inside it,
+     * or to a keybox built from PEM keys and certificates, before the framework
+     * loader checks it.
+     */
+    private fun importKeybox(uri: Uri) {
+        val ctx = requireContext()
+        lifecycleScope.launch {
+            try {
+                val xml = withContext(Dispatchers.IO) {
+                    KeyBoxManager.extract(readCapture(ctx, uri))
+                }
+                // Dry run of the framework's own loader: refuse a keybox it would reject
+                // instead of storing something that silently never takes effect.
+                val problem = withContext(Dispatchers.IO) { KeyBoxManager.validate(xml) }
+                if (!isAdded) return@launch
+                if (problem != null) {
+                    toast(getString(R.string.ts_keybox_extract_failed, problem))
+                    return@launch
+                }
+                val encoded = Base64.encodeToString(
+                    xml.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
+                putSecure(KEYBOX_KEY, encoded)
+                Settings.Secure.putString(
+                    ctx.contentResolver, KEYBOX_SOURCE_KEY, KEYBOX_SOURCE_USER)
+                saveLastFetchedTimestamp()
+                killGms()
+                toast(getString(R.string.ts_keybox_imported))
+                currentRevocationStatus = RevocationStatus.UNKNOWN
+                currentRevocationReason = ""
+                Settings.Secure.putString(
+                    ctx.contentResolver, LAST_REVOCATION_STATUS_KEY, "")
+                refreshStatus()
+                offerWipeAfterCheck = true
+                checkKeyboxRevocation()
+            } catch (e: Exception) {
+                if (isAdded) {
+                    toast(getString(R.string.ts_keybox_extract_failed, e.message ?: ""))
+                }
+            }
+        }
+    }
+
+    private fun readCapture(context: Context, uri: Uri): ByteArray {
+        context.contentResolver.openInputStream(uri)?.use { input ->
+            val out = ByteArrayOutputStream()
+            val chunk = ByteArray(8192)
+            var total = 0
+            while (true) {
+                val n = input.read(chunk)
+                if (n < 0) break
+                total += n
+                if (total > 256 * 1024) {
+                    throw IllegalArgumentException("Capture is larger than 256 KiB")
+                }
+                out.write(chunk, 0, n)
+            }
+            return out.toByteArray()
+        }
+        return ByteArray(0)
+    }
+
+    private fun readImport(uri: Uri, maxBytes: Int): String {
+        val bytes = requireContext().contentResolver.openInputStream(uri)
+            ?.use { it.readNBytes(maxBytes + 1) } ?: ByteArray(0)
+        require(bytes.size <= maxBytes) { getString(R.string.ts_file_too_large) }
+        return bytes.toString(StandardCharsets.UTF_8)
+    }
+
+    private fun putSecure(key: String, value: String) =
+        check(Settings.Secure.putString(requireContext().contentResolver, key, value)) {
+            getString(R.string.ts_write_failed)
+        }
 
     private val targetPicker = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -240,9 +334,7 @@ class TrickyStore : SettingsPreferenceFragment() {
         if (result.resultCode != Activity.RESULT_OK) return@registerForActivityResult
         result.data?.data?.let { uri ->
             try {
-                val text = requireContext().contentResolver.openInputStream(uri)
-                    ?.use { it.readBytes().toString(StandardCharsets.UTF_8) } ?: ""
-                importTargets(text)
+                importTargets(readImport(uri, MAX_TARGETS_BYTES))
             } catch (e: Exception) {
                 toast(getString(R.string.ts_failed, e.message ?: ""))
             }
@@ -283,7 +375,7 @@ class TrickyStore : SettingsPreferenceFragment() {
                 return
             }
         }
-        Settings.Secure.putString(requireContext().contentResolver, TARGET_KEY, text)
+        putSecure(TARGET_KEY, text)
         toast(getString(R.string.ts_target_list_imported))
         refreshStatus()
     }
@@ -298,6 +390,19 @@ class TrickyStore : SettingsPreferenceFragment() {
             if (enabled) refreshStatus()
         }
 
+        override fun onAutoTargetChange(enabled: Boolean) {
+            Settings.System.putInt(
+                requireContext().contentResolver, AUTO_TARGET_KEY, if (enabled) 1 else 0)
+            ui.autoTarget = enabled
+        }
+
+        // Read by frameworks' KeyboxAlerts, which posts and clears the notifications.
+        override fun onKeyboxAlertsChange(enabled: Boolean) {
+            Settings.Secure.putInt(
+                requireContext().contentResolver, KEYBOX_ALERTS_KEY, if (enabled) 1 else 0)
+            ui.keyboxAlerts = enabled
+        }
+
         override fun onFetchKeybox() = fetchOfficialKeybox()
 
         override fun onImportKeybox() {
@@ -307,6 +412,15 @@ class TrickyStore : SettingsPreferenceFragment() {
             }
             isKeyboxPickerOpen = true
             keyboxPicker.launch(intent)
+        }
+
+        override fun onExportKeybox() {
+            val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "text/xml"
+                putExtra(Intent.EXTRA_TITLE, "keybox.xml")
+            }
+            keyboxExport.launch(intent)
         }
 
         override fun onDeleteKeybox() = showDeleteKeyboxDialog()
@@ -357,6 +471,17 @@ class TrickyStore : SettingsPreferenceFragment() {
 
         override fun onRkpProvision() =
             changeDuckRkp { ActivityManager.getService().provisionDuckRkp() }
+
+        override fun onRkpDiagnostics() {
+            val report = ui.rkpDiagnostics ?: return
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "application/json"
+                putExtra(Intent.EXTRA_TEXT, report)
+            }
+            runCatching {
+                startActivity(Intent.createChooser(intent, getString(R.string.ts_rkp_diagnostics)))
+            }.onFailure { toast(getString(R.string.ts_rkp_action_failed)) }
+        }
 
         override fun onDeletePatch() {
             Settings.Secure.putString(requireContext().contentResolver, PATCH_KEY, "")
@@ -431,6 +556,8 @@ class TrickyStore : SettingsPreferenceFragment() {
             TrickyStoreAppSettings.parseTargetList(Settings.Secure.getString(resolver, TARGET_KEY)),
         )
         ui.enabled = isTrickyStoreEnabled
+        ui.autoTarget = Settings.System.getInt(resolver, AUTO_TARGET_KEY, 0) != 0
+        ui.keyboxAlerts = Settings.Secure.getInt(resolver, KEYBOX_ALERTS_KEY, 1) != 0
         ui.keyboxExists = keyboxExists
         ui.targetCount = targets.size
 
@@ -445,9 +572,35 @@ class TrickyStore : SettingsPreferenceFragment() {
             }
 
         ui.verificationSummary = buildVerificationSummary(targets)
+        refreshKeyboxDetails()
 
         applyRevocationUi(currentRevocationStatus, currentRevocationReason)
         updateFetchButtonState(keyboxExists)
+    }
+
+    /**
+     * Describes whichever keybox is in use. Device RKP keeps its generated keybox in
+     * the framework, not in Settings, so it is read from there while RKP is active.
+     */
+    private fun refreshKeyboxDetails() {
+        val ctx = context ?: return
+        val generated = ui.rkpActive
+        detailsJob?.cancel()
+        detailsJob = lifecycleScope.launch {
+            val details = withContext(Dispatchers.IO) {
+                runCatching {
+                    val stored = if (generated) {
+                        ActivityManager.getService().spoofTrickyStoreKeyBox
+                    } else {
+                        Settings.Secure.getString(ctx.contentResolver, KEYBOX_KEY)
+                    }
+                    stored?.takeIf { it.isNotEmpty() }
+                        ?.let { TrickyStoreService.decodeKeybox(it) }
+                        ?.let { KeyboxDetails.analyze(it) }
+                }.getOrNull()
+            }
+            if (isAdded) ui.details = details
+        }
     }
 
     private fun applyRevocationUi(status: RevocationStatus, reason: String = "") {
@@ -804,12 +957,18 @@ class TrickyStore : SettingsPreferenceFragment() {
 
     // ---- Network helpers ----------------------------------------------------
 
+    /**
+     * Google's status list, or null when it could not be read. A response without an
+     * "entries" object (error page, truncated body, format change) counts as no response:
+     * it must neither clear the cached bad serials nor be taken as a clean answer.
+     */
     private fun fetchRevocationJson(): JSONObject? {
         var conn: HttpURLConnection? = null
         return try {
             conn = openFreshConnection(REVOCATION_URL)
             if (conn.responseCode == HttpURLConnection.HTTP_OK) {
                 JSONObject(BufferedReader(InputStreamReader(conn.inputStream)).use { it.readText() })
+                    .takeIf { it.optJSONObject("entries") != null }
             } else {
                 null
             }
@@ -1394,7 +1553,11 @@ class TrickyStore : SettingsPreferenceFragment() {
         }
         if (!isAdded) return
         val revision = next?.getLong("revision", 0L) ?: -1L
+        val wasActive = ui.rkpActive
         applyDuckRkpState(next)
+        if (revision != lastDuckRkpRevision || wasActive != ui.rkpActive) {
+            refreshKeyboxDetails()
+        }
         if (next != null && lastDuckRkpRevision != -1L && revision != lastDuckRkpRevision &&
             next.getBoolean("active") && !next.getBoolean("imported")) {
             // A new generated keybox was saved; cached attestation verdicts must go.
@@ -1413,8 +1576,63 @@ class TrickyStore : SettingsPreferenceFragment() {
         ui.rkpBusy = state?.getBoolean("busy") == true
         ui.rkpActive = state?.getBoolean("active") == true
         ui.rkpCanProvision = ui.rkpAvailable && ui.rkpEnabled && !ui.rkpImported &&
-            !ui.rkpBusy && (state?.getLong("retry_after_ms") ?: 0L) == 0L
+            !ui.rkpBusy && state?.getBoolean("provisioning_blocked") != true &&
+            (state?.getLong("retry_after_ms") ?: 0L) == 0L
         ui.rkpStatus = duckRkpStatus(state, owner)
+        ui.rkpCertificates = duckRkpCertificates(state, owner)
+        ui.rkpConflicts = when {
+            !owner -> getString(R.string.ts_rkp_owner_only)
+            state == null -> getString(R.string.ts_rkp_conflict_unavailable)
+            else -> when (state.getString("conflict_scan")) {
+                "detected" -> getString(R.string.ts_rkp_conflict_detected,
+                    state.getStringArray("conflicting_modules")?.joinToString(", ") ?: "")
+                "none_detected" -> getString(R.string.ts_rkp_conflict_none)
+                else -> getString(R.string.ts_rkp_conflict_unavailable)
+            }
+        }
+        ui.rkpDiagnostics = if (owner) state?.getString("diagnostics") else null
+    }
+
+    private fun duckRkpCertificates(state: Bundle?, owner: Boolean): String {
+        if (!owner) return getString(R.string.ts_rkp_owner_only)
+        if (state == null) return getString(R.string.ts_rkp_unavailable)
+        val source = getString(when (state.getString("key_source")) {
+            "generated" -> R.string.ts_rkp_source_generated
+            "imported" -> R.string.ts_rkp_source_imported
+            else -> R.string.ts_rkp_source_none
+        })
+        val validation = getString(when (state.getString("certificate_state")) {
+            "valid" -> R.string.ts_rkp_chain_valid
+            "expired" -> R.string.ts_rkp_chain_expired
+            "not_yet_valid" -> R.string.ts_rkp_chain_not_yet_valid
+            "invalid" -> R.string.ts_rkp_chain_invalid
+            "checking" -> R.string.ts_rkp_chain_checking
+            "imported_unverified" -> R.string.ts_rkp_chain_imported
+            else -> R.string.ts_rkp_source_none
+        })
+        val revocation = getString(when (state.getString("revocation_status")) {
+            "good" -> R.string.ts_rkp_revocation_good
+            "revoked" -> R.string.ts_rkp_revocation_revoked
+            "suspended" -> R.string.ts_rkp_revocation_suspended
+            "stale" -> R.string.ts_rkp_revocation_stale
+            else -> R.string.ts_rkp_revocation_unknown
+        })
+        return buildList {
+            add(source)
+            if (state.getBoolean("has_keybox")) {
+                add(validation)
+                add(revocation)
+                val checkedAt = state.getLong("revocation_checked_at")
+                if (checkedAt > 0) add(getString(
+                    if (state.getBoolean("revocation_stale")) R.string.ts_rkp_revocation_old
+                    else R.string.ts_rkp_revocation_checked,
+                    formatTime(checkedAt)))
+                val expiresAt = state.getLong("expires_at")
+                if (state.getString("key_source") == "generated" && expiresAt > 0) {
+                    add(getString(R.string.ts_rkp_chain_expiry, formatTime(expiresAt)))
+                }
+            }
+        }.joinToString("\n")
     }
 
     private fun duckRkpStatus(state: Bundle?, owner: Boolean): String {
@@ -1424,6 +1642,16 @@ class TrickyStore : SettingsPreferenceFragment() {
         }
         if (state.getBoolean("imported")) return getString(R.string.ts_rkp_imported)
         if (!state.getBoolean("enabled")) return getString(R.string.ts_rkp_disabled)
+        when (state.getString("request_state")) {
+            "timed_out_worker_running" -> return getString(R.string.ts_rkp_worker_timed_out)
+            "canceling_worker_running" -> return getString(R.string.ts_rkp_worker_canceling)
+        }
+        if (state.getBoolean("provisioning_blocked")) {
+            val status = state.getInt("rejection_status")
+            return getString(
+                if (status == 444) R.string.ts_rkp_not_registered
+                else R.string.ts_rkp_request_refused, status)
+        }
         if (!state.getString("error").isNullOrEmpty()) {
             val error = duckRkpError(state)
             return when {
@@ -1443,11 +1671,10 @@ class TrickyStore : SettingsPreferenceFragment() {
                 else -> R.string.ts_rkp_hardware
             })
         }
-        if (state.getBoolean("active")) {
-            return getString(R.string.ts_rkp_ready,
-                formatTime(state.getLong("expires_at")),
-                formatTime(state.getLong("renew_at")))
+        if (state.getString("request_state") == "complete") {
+            return getString(R.string.ts_rkp_provision_complete)
         }
+        if (state.getBoolean("active")) return getString(R.string.ts_rkp_stored)
         if (state.getBoolean("waiting_for_network")) {
             return getString(R.string.ts_rkp_waiting_network)
         }
@@ -1468,7 +1695,9 @@ class TrickyStore : SettingsPreferenceFragment() {
         "network_error" -> getString(R.string.ts_rkp_network_error)
         "submission_unknown" -> getString(R.string.ts_rkp_submission_unknown)
         "certificate_invalid", "stored_key_invalid" -> getString(R.string.ts_rkp_invalid_chain)
-        "timeout", "native_timeout" -> getString(R.string.ts_rkp_timeout)
+        "certificate_expired" -> getString(R.string.ts_rkp_certificate_expired)
+        "certificate_not_yet_valid" -> getString(R.string.ts_rkp_certificate_not_yet_valid)
+        "timeout", "native_timeout" -> getString(R.string.ts_rkp_timeout_finished)
         "canceled" -> getString(R.string.ts_rkp_canceled)
         "save_failed" -> getString(R.string.ts_rkp_save_failed)
         else -> getString(R.string.ts_rkp_action_failed)
