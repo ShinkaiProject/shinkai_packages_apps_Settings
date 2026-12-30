@@ -116,6 +116,8 @@
     <string name="qs_single_tone_title">Single tone Quick Settings</string>
     <string name="qs_single_tone_summary">Use a unified background tone for Quick Settings and notifications</string>
     <string name="qs_layout_category">Layout</string>
+    <string name="qs_oneui_layout_title">One UI Quick Settings</string>
+    <string name="qs_oneui_layout_summary">Use One UI style Quick Settings with pinned Wi-Fi &amp; Bluetooth pills, circular toggles, and compact media card</string>
     <string name="qs_disable_split_shade_title">Disable split QS</string>
     <string name="qs_disable_split_shade_summary">Use single-column Quick Settings and notifications in landscape</string>
     <string name="qs_media_player_category">Media player</string>

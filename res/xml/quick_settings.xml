@@ -36,6 +36,12 @@
         android:title="@string/qs_layout_category">
 
         <SwitchPreferenceCompat
+            android:key="qs_oneui_layout"
+            android:title="@string/qs_oneui_layout_title"
+            android:summary="@string/qs_oneui_layout_summary"
+            android:persistent="false" />
+
+        <SwitchPreferenceCompat
             android:key="qs_disable_split_shade"
             android:title="@string/qs_disable_split_shade_title"
             android:summary="@string/qs_disable_split_shade_summary"

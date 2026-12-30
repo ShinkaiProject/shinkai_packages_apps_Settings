@@ -41,6 +41,7 @@ import com.android.settingslib.search.SearchIndexable;
 public class QuickSettings extends DashboardFragment {
     private static final String TAG = "QuickSettings";
     private static final String KEY_QS_SINGLE_TONE = "qs_single_tone";
+    private static final String KEY_QS_ONEUI_LAYOUT = "qs_oneui_layout";
     private static final String KEY_DISABLE_SPLIT_SHADE = "qs_disable_split_shade";
     private static final String KEY_COMPACT_MEDIA_PLAYER = "qs_compact_media_player_mode";
     private static final String KEY_MEDIA_PLAYER_POSITION = "qs_media_player_position";
@@ -54,6 +55,7 @@ public class QuickSettings extends DashboardFragment {
     private static final String KEY_DATA_USAGE_CYCLE = "qs_data_usage_cycle";
 
     private static final int DEFAULT_QS_SINGLE_TONE = 0;
+    private static final int DEFAULT_QS_ONEUI_LAYOUT = 0;
     private static final int DEFAULT_DISABLE_SPLIT_SHADE = 0;
     private static final int DEFAULT_MEDIA_PLAYER_POSITION = 0;
     private static final int DEFAULT_BRIGHTNESS_SLIDER_MODE = 1;
@@ -84,6 +86,7 @@ public class QuickSettings extends DashboardFragment {
     public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
         super.onCreatePreferences(savedInstanceState, rootKey);
         bindSwitch(KEY_QS_SINGLE_TONE);
+        bindSwitch(KEY_QS_ONEUI_LAYOUT);
         bindSwitch(KEY_DISABLE_SPLIT_SHADE);
         bindSwitch(KEY_COMPACT_MEDIA_PLAYER);
         bindList(KEY_MEDIA_PLAYER_POSITION);
@@ -143,6 +146,7 @@ public class QuickSettings extends DashboardFragment {
     public void onResume() {
         super.onResume();
         bindChecked(KEY_QS_SINGLE_TONE, DEFAULT_QS_SINGLE_TONE);
+        bindChecked(KEY_QS_ONEUI_LAYOUT, DEFAULT_QS_ONEUI_LAYOUT);
         bindChecked(KEY_DISABLE_SPLIT_SHADE, DEFAULT_DISABLE_SPLIT_SHADE);
         bindChecked(KEY_COMPACT_MEDIA_PLAYER, 0);
         bindListValue(KEY_MEDIA_PLAYER_POSITION, DEFAULT_MEDIA_PLAYER_POSITION);
