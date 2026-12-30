@@ -180,20 +180,11 @@
     <string name="blur_settings_summary">Adjust blur intensity and surfaces</string>
     <string name="blur_preview_label">Live preview</string>
     <string name="blur_preview_content_desc">Wallpaper blur preview</string>
-    <string name="blur_preview_tile_wifi">Wi-Fi</string>
-    <string name="blur_preview_tile_bluetooth">Bluetooth</string>
-    <string name="blur_preview_notif_title">Shinkai Project</string>
-    <string name="blur_preview_notif_summary">Adjust the slider to preview blur intensity</string>
     <string name="blur_intensity_title">Intensity</string>
     <string name="blur_intensity_slider_title">Blur intensity</string>
     <string name="blur_intensity_off">Off</string>
     <string name="blur_intensity_value_dp"><xliff:g id="percent" example="100">%1$d</xliff:g>%% · <xliff:g id="radius" example="34">%2$d</xliff:g> dp</string>
     <string name="blur_intensity_reset">Reset</string>
-    <string name="blur_intensity_preset_off">Off</string>
-    <string name="blur_intensity_preset_light">Light</string>
-    <string name="blur_intensity_preset_default">Default</string>
-    <string name="blur_intensity_preset_strong">Strong</string>
-    <string name="blur_intensity_preset_max">Max</string>
     <string name="blur_surfaces_category">Surfaces</string>
     <string name="blur_on_more_surfaces_title">Expanded blur</string>
     <string name="blur_on_more_surfaces_summary">Apply blur to volume panel, power menu, and bottom sheets</string>

@@ -37,8 +37,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -47,19 +45,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.BrightnessHigh
 import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.Notifications
-import androidx.compose.material.icons.rounded.Wifi
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalToggleButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -77,7 +71,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.ComposeView
@@ -86,7 +79,6 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import com.android.internal.logging.nano.MetricsProto.MetricsEvent
@@ -97,7 +89,6 @@ import com.android.settings.security.applock.ExpressiveGroup
 import com.android.settings.security.applock.ExpressiveScreen
 import com.android.settings.security.applock.ExpressiveStatusChip
 import com.android.settings.security.applock.ExpressiveSwitchRow
-import com.android.settings.security.applock.ExpressiveTextButton
 import com.android.settings.security.applock.ExpressiveTheme
 import com.android.settings.security.applock.ExpressiveTone
 import com.android.settings.security.applock.expressiveInset
@@ -134,8 +125,6 @@ class BlurSettingsFragment : SettingsPreferenceFragment() {
         private const val MIN_INTENSITY = 0
         private const val DEFAULT_INTENSITY = 100
         private const val MAX_INTENSITY = 200
-        private const val STEP_SIZE = 5
-        private const val SLIDER_STEPS = (MAX_INTENSITY - MIN_INTENSITY) / STEP_SIZE - 1
         private const val BASE_BLUR_RADIUS_DP = 34f
         private const val MAX_PREVIEW_BITMAP_PX = 720
     }
@@ -157,11 +146,10 @@ class BlurSettingsFragment : SettingsPreferenceFragment() {
         }
 
         fun updateIntensity(newValue: Int) {
-            val snapped = ((newValue.toFloat() / STEP_SIZE).roundToInt() * STEP_SIZE)
-                .coerceIn(MIN_INTENSITY, MAX_INTENSITY)
-            if (snapped != intensity) {
-                intensity = snapped
-                writeBlurIntensity(context, snapped)
+            val clamped = newValue.coerceIn(MIN_INTENSITY, MAX_INTENSITY)
+            if (clamped != intensity) {
+                intensity = clamped
+                writeBlurIntensity(context, clamped)
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             }
         }
@@ -228,7 +216,6 @@ class BlurSettingsFragment : SettingsPreferenceFragment() {
         Box(
             modifier = modifier
                 .fillMaxWidth()
-                .height(236.dp)
                 .clip(previewShape)
                 .border(
                     width = 1.dp,
@@ -239,10 +226,10 @@ class BlurSettingsFragment : SettingsPreferenceFragment() {
             // Background wallpaper layer with real-time blur matching SystemUI's 34dp base radius.
             val blurModifier = if (intensity > 0) {
                 Modifier
-                    .fillMaxSize()
+                    .matchParentSize()
                     .blur(radius = previewBlurDp, edgeTreatment = BlurredEdgeTreatment.Rectangle)
             } else {
-                Modifier.fillMaxSize()
+                Modifier.matchParentSize()
             }
 
             if (wallpaper != null) {
@@ -260,18 +247,18 @@ class BlurSettingsFragment : SettingsPreferenceFragment() {
             val scrimAlpha = if (intensity == 0) 0.14f else if (darkTheme) 0.32f else 0.22f
             Box(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .matchParentSize()
                     .background(
                         (if (darkTheme) Color.Black else scheme.surface).copy(alpha = scrimAlpha)
                     ),
             )
 
-            // Foreground mock Quick Settings & Notification overlay.
+            // Foreground silhouette Quick Settings & Notification overlay.
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .fillMaxWidth()
                     .padding(16.dp),
-                verticalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -291,90 +278,113 @@ class BlurSettingsFragment : SettingsPreferenceFragment() {
                 }
 
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    // Mock QS tiles row
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        MockQsTile(
-                            icon = Icons.Rounded.Wifi,
-                            title = stringResource(R.string.blur_preview_tile_wifi),
-                            active = true,
-                            modifier = Modifier.weight(1f),
-                        )
-                        MockQsTile(
-                            icon = Icons.Rounded.Bluetooth,
-                            title = stringResource(R.string.blur_preview_tile_bluetooth),
-                            active = false,
-                            modifier = Modifier.weight(1f),
-                        )
+                    // 2x2 QS tile silhouettes
+                    repeat(2) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            MockQsTileSilhouette(
+                                active = true,
+                                labelWidthFraction = 0.42f,
+                                modifier = Modifier.weight(1f),
+                            )
+                            MockQsTileSilhouette(
+                                active = false,
+                                labelWidthFraction = 0.72f,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
                     }
 
-                    // Mock brightness bar
+                    // Material 3 Expressive brightness slider silhouette
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(26.dp)
-                            .clip(CircleShape)
-                            .background(scheme.surfaceContainerHigh.copy(alpha = 0.72f)),
+                            .height(42.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Box(
                             modifier = Modifier
-                                .fillMaxWidth(0.68f)
-                                .fillMaxHeight()
-                                .clip(CircleShape)
-                                .background(scheme.primary.copy(alpha = 0.88f))
-                                .padding(horizontal = 10.dp),
-                            contentAlignment = Alignment.CenterStart,
+                                .weight(1f)
+                                .height(34.dp)
+                                .clip(
+                                    RoundedCornerShape(
+                                        topStart = 12.dp,
+                                        bottomStart = 12.dp,
+                                        topEnd = 6.dp,
+                                        bottomEnd = 6.dp,
+                                    )
+                                )
+                                .background(scheme.primary.copy(alpha = 0.85f))
+                                .padding(end = 10.dp),
+                            contentAlignment = Alignment.CenterEnd,
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.BrightnessHigh,
                                 contentDescription = null,
                                 tint = scheme.onPrimary,
-                                modifier = Modifier.size(14.dp),
+                                modifier = Modifier.size(18.dp),
                             )
                         }
+                        Spacer(Modifier.width(5.dp))
+                        Box(
+                            modifier = Modifier
+                                .width(4.dp)
+                                .height(42.dp)
+                                .clip(CircleShape)
+                                .background(scheme.primary.copy(alpha = 0.95f)),
+                        )
+                        Spacer(Modifier.width(5.dp))
+                        Box(
+                            modifier = Modifier
+                                .width(14.dp)
+                                .height(34.dp)
+                                .clip(
+                                    RoundedCornerShape(
+                                        topStart = 6.dp,
+                                        bottomStart = 6.dp,
+                                        topEnd = 12.dp,
+                                        bottomEnd = 12.dp,
+                                    )
+                                )
+                                .background(scheme.surfaceContainerHigh.copy(alpha = 0.78f)),
+                        )
                     }
 
-                    // Mock notification card
+                    // Notification silhouette card
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(18.dp))
                             .background(scheme.surfaceContainer.copy(alpha = 0.78f))
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(30.dp)
+                                .size(32.dp)
                                 .clip(CircleShape)
-                                .background(scheme.primaryContainer),
-                            contentAlignment = Alignment.Center,
+                                .background(scheme.primaryContainer.copy(alpha = 0.85f)),
+                        )
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(7.dp),
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Notifications,
-                                contentDescription = null,
-                                tint = scheme.onPrimaryContainer,
-                                modifier = Modifier.size(16.dp),
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(0.42f)
+                                    .height(10.dp)
+                                    .clip(CircleShape)
+                                    .background(scheme.onSurfaceVariant.copy(alpha = 0.45f)),
                             )
-                        }
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(R.string.blur_preview_notif_title),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = scheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                text = stringResource(R.string.blur_preview_notif_summary),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = scheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(0.88f)
+                                    .height(10.dp)
+                                    .clip(CircleShape)
+                                    .background(scheme.onSurfaceVariant.copy(alpha = 0.38f)),
                             )
                         }
                     }
@@ -384,40 +394,40 @@ class BlurSettingsFragment : SettingsPreferenceFragment() {
     }
 
     @Composable
-    private fun MockQsTile(
-        icon: ImageVector,
-        title: String,
+    private fun MockQsTileSilhouette(
         active: Boolean,
+        labelWidthFraction: Float,
         modifier: Modifier = Modifier,
     ) {
         val scheme = MaterialTheme.colorScheme
         val container = if (active) {
-            scheme.primaryContainer.copy(alpha = 0.88f)
+            scheme.primaryContainer.copy(alpha = 0.78f)
         } else {
-            scheme.surfaceContainerHigh.copy(alpha = 0.76f)
+            scheme.surfaceContainerHigh.copy(alpha = 0.74f)
         }
-        val content = if (active) scheme.onPrimaryContainer else scheme.onSurface
+        val placeholder = (if (active) scheme.onPrimaryContainer else scheme.onSurfaceVariant)
+            .copy(alpha = 0.42f)
         Row(
             modifier = modifier
-                .height(48.dp)
-                .clip(RoundedCornerShape(24.dp))
+                .height(54.dp)
+                .clip(RoundedCornerShape(27.dp))
                 .background(container)
                 .padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = content,
-                modifier = Modifier.size(18.dp),
+            Box(
+                modifier = Modifier
+                    .size(20.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(placeholder),
             )
-            Text(
-                text = title,
-                style = MaterialTheme.typography.labelLarge,
-                color = content,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(labelWidthFraction)
+                    .height(11.dp)
+                    .clip(CircleShape)
+                    .background(placeholder),
             )
         }
     }
@@ -469,14 +479,6 @@ class BlurSettingsFragment : SettingsPreferenceFragment() {
             stringResource(R.string.blur_intensity_value_dp, intensity, effectiveDp)
         }
 
-        val presets = listOf(
-            0 to stringResource(R.string.blur_intensity_preset_off),
-            50 to stringResource(R.string.blur_intensity_preset_light),
-            100 to stringResource(R.string.blur_intensity_preset_default),
-            150 to stringResource(R.string.blur_intensity_preset_strong),
-            200 to stringResource(R.string.blur_intensity_preset_max),
-        )
-
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = ExpressiveCorners.single,
@@ -487,7 +489,7 @@ class BlurSettingsFragment : SettingsPreferenceFragment() {
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = SettingsSpace.small1, vertical = SettingsSpace.small1),
-                verticalArrangement = Arrangement.spacedBy(SettingsSpace.extraSmall4),
+                verticalArrangement = Arrangement.spacedBy(SettingsSpace.extraSmall6),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -505,9 +507,14 @@ class BlurSettingsFragment : SettingsPreferenceFragment() {
                             color = scheme.onSurfaceVariant,
                         )
                     }
-                    ExpressiveTextButton(
+                    Button(
                         onClick = onReset,
-                        enabled = intensity != DEFAULT_INTENSITY,
+                        shapes = ButtonDefaults.shapes(),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = scheme.primary,
+                            contentColor = scheme.onPrimary,
+                        ),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.History,
@@ -515,7 +522,10 @@ class BlurSettingsFragment : SettingsPreferenceFragment() {
                             modifier = Modifier.size(18.dp),
                         )
                         Spacer(Modifier.width(6.dp))
-                        Text(stringResource(R.string.blur_intensity_reset))
+                        Text(
+                            text = stringResource(R.string.blur_intensity_reset),
+                            style = MaterialTheme.typography.labelLarge,
+                        )
                     }
                 }
 
@@ -523,60 +533,8 @@ class BlurSettingsFragment : SettingsPreferenceFragment() {
                     value = intensity.toFloat(),
                     onValueChange = { onIntensityChange(it.roundToInt()) },
                     valueRange = MIN_INTENSITY.toFloat()..MAX_INTENSITY.toFloat(),
-                    steps = SLIDER_STEPS,
                     modifier = Modifier.fillMaxWidth(),
                 )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(
-                        text = "0%",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = scheme.onSurfaceVariant,
-                    )
-                    Text(
-                        text = "100%",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = scheme.onSurfaceVariant,
-                    )
-                    Text(
-                        text = "200%",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = scheme.onSurfaceVariant,
-                    )
-                }
-
-                Spacer(Modifier.height(2.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    val toggleShapes = ToggleButtonDefaults.shapesFor(ButtonDefaults.MinHeight)
-                    presets.forEach { (presetValue, presetLabel) ->
-                        val selected = intensity == presetValue
-                        FilledTonalToggleButton(
-                            checked = selected,
-                            onCheckedChange = { onIntensityChange(presetValue) },
-                            modifier = Modifier.weight(1f),
-                            shapes = toggleShapes,
-                            colors = ToggleButtonDefaults.filledTonalToggleButtonColors(
-                                checkedContainerColor = scheme.primaryContainer,
-                                checkedContentColor = scheme.onPrimaryContainer,
-                            ),
-                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
-                        ) {
-                            Text(
-                                text = presetLabel,
-                                style = MaterialTheme.typography.labelMedium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                }
             }
         }
     }
