@@ -23,6 +23,10 @@
     <!-- Shinkai -->
     <string name="shinkai_version">Shinkai version</string>
     <string name="shinkai_version_purpose">Shows the installed Shinkai build version</string>
+    <string name="shinkai_category_title">Shinkai</string>
+    <string name="shinkai_category_purpose">Shinkai OS version and security details</string>
+    <string name="firmware_category_title">Firmware</string>
+    <string name="firmware_category_purpose">Baseband, kernel, and build firmware details</string>
 
     <!-- Firmware Information (About phone) -->
     <string name="firmware_information">Firmware Information</string>

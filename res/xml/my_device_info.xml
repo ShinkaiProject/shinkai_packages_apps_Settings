@@ -39,6 +39,7 @@
             android:order="1"
             android:title="@string/shinkai_version"
             android:summary="@string/summary_placeholder"
+            android:fragment="com.android.settings.deviceinfo.firmwareversion.FirmwareVersionSettings"
             settings:enableCopying="true"
             settings:controller="com.android.settings.deviceinfo.aboutphone.ShinkaiVersionInfoPreferenceController"/>
 

@@ -25,6 +25,7 @@ import com.android.settings.Settings.FirmwareVersionActivity
 import com.android.settings.contract.TAG_DEVICE_STATE_SCREEN
 import com.android.settings.core.PreferenceScreenMixin
 import com.android.settings.utils.makeLaunchIntent
+import com.android.settingslib.metadata.PreferenceCategory
 import com.android.settingslib.metadata.PreferenceMetadata
 import com.android.settingslib.metadata.PreferenceSummaryProvider
 import com.android.settingslib.metadata.ProvidePreferenceScreen
@@ -70,12 +71,24 @@ open class FirmwareVersionScreen : PreferenceScreenMixin, PreferenceSummaryProvi
 
     override fun getPreferenceHierarchy(context: Context, coroutineScope: CoroutineScope) =
         preferenceHierarchy(context) {
-            +FirmwareVersionDetailPreference()
-            +ShinkaiVersionPreference()
-            +SecurityPatchLevelPreference()
-            +BasebandVersionPreference()
-            +KernelVersionPreference()
-            +SimpleBuildNumberPreference()
+            +PreferenceCategory(
+                "shinkai_category",
+                purpose = R.string.shinkai_category_purpose,
+                R.string.shinkai_category_title,
+            ) += {
+                +FirmwareVersionDetailPreference()
+                +ShinkaiVersionPreference()
+                +SecurityPatchLevelPreference()
+            }
+            +PreferenceCategory(
+                "firmware_category",
+                purpose = R.string.firmware_category_purpose,
+                R.string.firmware_category_title,
+            ) += {
+                +BasebandVersionPreference()
+                +KernelVersionPreference()
+                +SimpleBuildNumberPreference()
+            }
         }
 
     companion object {
