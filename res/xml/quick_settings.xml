@@ -20,25 +20,19 @@
     android:title="@string/quick_settings_title">
 
     <PreferenceCategory
-        android:key="qs_appearance_category"
-        android:title="@string/qs_appearance_category">
-
-        <SwitchPreferenceCompat
-            android:key="qs_single_tone"
-            android:title="@string/qs_single_tone_title"
-            android:summary="@string/qs_single_tone_summary"
-            android:persistent="false" />
-
-    </PreferenceCategory>
-
-    <PreferenceCategory
-        android:key="qs_layout_category"
-        android:title="@string/qs_layout_category">
+        android:key="qs_layout_appearance_category"
+        android:title="@string/qs_layout_appearance_category">
 
         <SwitchPreferenceCompat
             android:key="qs_oneui_layout"
             android:title="@string/qs_oneui_layout_title"
             android:summary="@string/qs_oneui_layout_summary"
+            android:persistent="false" />
+
+        <SwitchPreferenceCompat
+            android:key="qs_single_tone"
+            android:title="@string/qs_single_tone_title"
+            android:summary="@string/qs_single_tone_summary"
             android:persistent="false" />
 
         <SwitchPreferenceCompat
@@ -50,28 +44,8 @@
     </PreferenceCategory>
 
     <PreferenceCategory
-        android:key="qs_media_player_category"
-        android:title="@string/qs_media_player_category">
-
-        <SwitchPreferenceCompat
-            android:key="qs_compact_media_player_mode"
-            android:title="@string/qs_compact_media_player_mode_title"
-            android:summary="@string/qs_compact_media_player_mode_summary"
-            android:persistent="false" />
-
-        <ListPreference
-            android:key="qs_media_player_position"
-            android:title="@string/qs_media_player_position_title"
-            android:entries="@array/qs_media_player_position_entries"
-            android:entryValues="@array/qs_media_player_position_values"
-            android:defaultValue="0"
-            android:persistent="false" />
-
-    </PreferenceCategory>
-
-    <PreferenceCategory
-        android:key="qs_brightness_slider_category"
-        android:title="@string/qs_brightness_slider_category">
+        android:key="qs_sliders_category"
+        android:title="@string/qs_sliders_category">
 
         <ListPreference
             android:key="qs_show_brightness_slider"
@@ -94,12 +68,6 @@
             android:title="@string/qs_show_auto_brightness_title"
             android:summary="@string/qs_show_auto_brightness_summary"
             android:persistent="false" />
-
-    </PreferenceCategory>
-
-    <PreferenceCategory
-        android:key="qs_volume_slider_category"
-        android:title="@string/qs_volume_slider_category">
 
         <ListPreference
             android:key="qs_show_volume_slider"
@@ -126,8 +94,22 @@
     </PreferenceCategory>
 
     <PreferenceCategory
-        android:key="qs_data_usage_category"
-        android:title="@string/qs_data_usage_category">
+        android:key="qs_media_tiles_category"
+        android:title="@string/qs_media_tiles_category">
+
+        <SwitchPreferenceCompat
+            android:key="qs_compact_media_player_mode"
+            android:title="@string/qs_compact_media_player_mode_title"
+            android:summary="@string/qs_compact_media_player_mode_summary"
+            android:persistent="false" />
+
+        <ListPreference
+            android:key="qs_media_player_position"
+            android:title="@string/qs_media_player_position_title"
+            android:entries="@array/qs_media_player_position_entries"
+            android:entryValues="@array/qs_media_player_position_values"
+            android:defaultValue="0"
+            android:persistent="false" />
 
         <SwitchPreferenceCompat
             android:key="qs_show_data_usage_tile"
