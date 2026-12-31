@@ -25,11 +25,11 @@
         android:id="@+id/search_action_bar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:minHeight="@dimen/search_bar_min_height"
+        android:minHeight="@dimen/search_bar_floating_min_height"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingStart="24dp"
-        android:paddingEnd="24dp"
+        android:paddingStart="20dp"
+        android:paddingEnd="20dp"
         android:focusedByDefault="true"
         android:background="@drawable/search_bar_selected_background">
 

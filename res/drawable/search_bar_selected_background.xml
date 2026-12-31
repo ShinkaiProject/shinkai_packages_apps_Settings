@@ -22,11 +22,11 @@
             app:focusRingsInnerStrokeColor="@color/settingslib_materialColorOnSecondary"
             app:focusRingsOuterStrokeColor="@color/settingslib_materialColorSecondary">
             <shape android:shape="rectangle">
-                <solid android:color="@color/settingslib_materialColorSurfaceContainerLowest"/>
+                <solid android:color="@color/settingslib_materialColorSurfaceBright"/>
                 <corners android:radius="40dp"/>
             </shape>
         </com.google.android.material.focus.FocusRingDrawable>
     </item>
     <item android:featureFlag="!com.android.settingslib.flags.enable_focus_rings_read_only"
-          android:drawable="@color/settingslib_materialColorSurfaceContainerLowest"/>
+          android:drawable="@color/settingslib_materialColorSurfaceBright"/>
 </ripple>

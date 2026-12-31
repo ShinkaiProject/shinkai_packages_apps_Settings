@@ -122,6 +122,8 @@ public class SettingsHomepageActivity extends FragmentActivity implements
     private SplitControllerCallbackAdapter mSplitControllerAdapter;
     private SplitInfoCallback mCallback;
     private boolean mAllowUpdateSuggestion = true;
+    private int mSystemBarTopInset;
+    private int mSystemBarBottomInset;
 
     /** A listener receiving homepage loaded events. */
     public interface HomepageLoadedListener {
@@ -420,21 +422,58 @@ public class SettingsHomepageActivity extends FragmentActivity implements
                 (v, windowInsets) -> {
                     Insets insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars()
                             | WindowInsetsCompat.Type.displayCutout());
-                    // Apply the insets paddings to the view.
-                    v.setPadding(insets.left, 0, insets.right, insets.bottom);
+                    // Apply horizontal insets to the root content view; top and bottom insets
+                    // are applied to the scrollable content and floating search bar so content
+                    // scrolls edge-to-edge behind the floating search pill and system bars.
+                    v.setPadding(insets.left, 0, insets.right, 0);
 
-                    // reset the top padding of search bar container to original top padding
-                    // plus insets top.
-                    View container = findViewById(R.id.app_bar_container);
-                    final int top_padding = getResources().getDimensionPixelSize(
-                            R.dimen.search_bar_container_top_padding);
-                    container.setPadding(container.getPaddingLeft(), top_padding + insets.top,
-                            container.getPaddingRight(), container.getPaddingBottom());
+                    mSystemBarTopInset = insets.top;
+                    mSystemBarBottomInset = insets.bottom;
+                    updateFloatingSearchBarInsets();
 
                     // Return CONSUMED if you don't want the window insets to keep being
                     // passed down to descendant views.
                     return WindowInsetsCompat.CONSUMED;
                 });
+    }
+
+    private void updateFloatingSearchBarInsets() {
+        final View searchBarContainer = findViewById(R.id.app_bar_container);
+        final int floatingBottomMargin = getResources().getDimensionPixelSize(
+                R.dimen.search_bar_floating_bottom_margin);
+        if (searchBarContainer != null) {
+            final int targetBottomPadding = floatingBottomMargin + mSystemBarBottomInset;
+            if (searchBarContainer.getPaddingBottom() != targetBottomPadding) {
+                searchBarContainer.setPadding(
+                        searchBarContainer.getPaddingLeft(),
+                        searchBarContainer.getPaddingTop(),
+                        searchBarContainer.getPaddingRight(),
+                        targetBottomPadding);
+            }
+        }
+
+        final View scrollableContainer = findViewById(R.id.main_content_scrollable_container);
+        if (scrollableContainer != null) {
+            final int topPadding = getResources().getDimensionPixelSize(
+                    R.dimen.search_bar_container_top_padding) + mSystemBarTopInset;
+            final int searchBarHeight = searchBarContainer != null
+                    && searchBarContainer.getHeight() > 0
+                    ? searchBarContainer.getHeight()
+                    : getResources().getDimensionPixelSize(
+                            R.dimen.search_bar_floating_min_height)
+                            + floatingBottomMargin
+                            + mSystemBarBottomInset;
+            final int bottomPadding = searchBarHeight + getResources().getDimensionPixelSize(
+                    R.dimen.search_bar_floating_content_clearance);
+            if (scrollableContainer.getPaddingTop() != topPadding
+                    || scrollableContainer.getPaddingBottom() != bottomPadding) {
+                scrollableContainer.setPadding(
+                        scrollableContainer.getPaddingLeft(),
+                        topPadding,
+                        scrollableContainer.getPaddingRight(),
+                        bottomPadding);
+            }
+        }
     }
 
     private void initSearchBarView() {
@@ -465,10 +504,9 @@ public class SettingsHomepageActivity extends FragmentActivity implements
 
         window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
 
-        // Update content background.
+        // Update content background. Keep floating search container transparent so list cards
+        // remain visible behind the floating pill.
         findViewById(android.R.id.content).setBackgroundColor(color);
-        //Update search bar background
-        findViewById(R.id.app_bar_container).setBackgroundColor(color);
     }
 
     private void showSuggestionFragment(boolean scrollNeeded) {
@@ -766,6 +804,16 @@ public class SettingsHomepageActivity extends FragmentActivity implements
             scrollableContainer.setScrollCaptureHint(
                     View.SCROLL_CAPTURE_HINT_EXCLUDE_DESCENDANTS);
         }
+        final View searchBarContainer = findViewById(R.id.app_bar_container);
+        if (searchBarContainer != null) {
+            searchBarContainer.addOnLayoutChangeListener(
+                    (v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+                        if ((bottom - top) != (oldBottom - oldTop)) {
+                            v.post(this::updateFloatingSearchBarInsets);
+                        }
+                    });
+        }
+        updateFloatingSearchBarInsets();
     }
 
     private static class SuggestionFragCreator implements FragmentCreator {

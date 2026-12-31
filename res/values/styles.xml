@@ -615,12 +615,21 @@
         <item name="cardElevation">0dp</item>
     </style>
 
+    <style name="HomepageTitleText" parent="TextAppearance.SettingsLib.DisplaySmall.Emphasized">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginBottom">@dimen/homepage_title_margin_bottom</item>
+        <item name="android:layout_marginHorizontal">@dimen/homepage_title_margin_horizontal</item>
+        <item name="android:textColor">@color/settingslib_materialColorOnSurface</item>
+    </style>
+
     <style name="SearchBarStyle_v2">
         <item name="android:theme">@style/Theme.MaterialComponents.DayNight</item>
         <item name="cardCornerRadius">40dp</item>
-        <item name="cardElevation">0dp</item>
+        <item name="cardElevation">@dimen/search_bar_floating_elevation</item>
+        <item name="cardBackgroundColor">@color/settingslib_materialColorSurfaceBright</item>
         <item name="strokeWidth">1dp</item>
-        <item name="strokeColor">@color/settingslib_materialColorOutlineVariant</item>
+        <item name="strokeColor">@color/settingslib_materialColorOutline</item>
     </style>
 
     <style name="ConditionCardBorderlessButton"
