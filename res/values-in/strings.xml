@@ -6809,4 +6809,6 @@
     <string name="ras_store_details_summary" msgid="4454827046530351388">"Persyaratan, kebijakan &amp; dukungan app store"</string>
     <string name="ras_store_description_text" msgid="2322267269546801065">"App store ini terdaftar di Android serta dapat menginstal dan mengelola aplikasi di perangkat Anda. Semua ulasan, download, dan update aplikasi dikelola oleh developer."</string>
     <string name="ras_store_learn_more_text" msgid="2597294879344351421">"Pelajari lebih lanjut app store terdaftar"</string>
+    <!-- Hint in the expanded homepage search bar [CHAR LIMIT=40] -->
+    <string name="homepage_search_hint">Apa yang Anda cari?</string>
 </resources>

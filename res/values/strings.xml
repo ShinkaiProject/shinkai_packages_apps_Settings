@@ -16963,4 +16963,6 @@
     <string name="now_playing_history_title">Now Playing history</string>
     <string name="now_playing_history_empty">No songs identified yet</string>
     <string name="now_playing_clear_history_title">Clear history</string>
+    <!-- Hint in the expanded homepage search bar [CHAR LIMIT=40] -->
+    <string name="homepage_search_hint">What are you looking for?</string>
 </resources>

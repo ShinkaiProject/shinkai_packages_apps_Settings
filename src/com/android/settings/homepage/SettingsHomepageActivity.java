@@ -110,6 +110,7 @@ public class SettingsHomepageActivity extends FragmentActivity implements
     private static final long HOMEPAGE_LOADING_TIMEOUT_MS = 300;
 
     private TopLevelSettings mMainFragment;
+    private FloatingSearchBarController mSearchBarController;
     private View mHomepageView;
     private View mSuggestionView;
     private CategoryMixin mCategoryMixin;
@@ -266,6 +267,7 @@ public class SettingsHomepageActivity extends FragmentActivity implements
         mLoadedListeners = new ArraySet<>();
 
         initSearchBarView();
+        initFloatingSearchBar();
 
         getLifecycle().addObserver(new HideNonSystemOverlayMixin(this));
         mCategoryMixin = new CategoryMixin(this);
@@ -483,11 +485,29 @@ public class SettingsHomepageActivity extends FragmentActivity implements
                         SettingsEnums.SETTINGS_HOMEPAGE);
     }
 
+    private void initFloatingSearchBar() {
+        mSearchBarController = new FloatingSearchBarController(
+                findViewById(R.id.main_content_scrollable_container),
+                findViewById(R.id.app_bar_container),
+                findViewById(R.id.search_bar_fade));
+        updateSearchBarFadeColor();
+    }
+
+    private void updateSearchBarFadeColor() {
+        if (mSearchBarController == null) {
+            return;
+        }
+        mSearchBarController.setBackgroundColor(mIsEmbeddingActivityEnabled && mIsTwoPane
+                ? getColor(R.color.settings_two_pane_background_color)
+                : Utils.getColorAttrDefaultColor(this, android.R.attr.colorBackground));
+    }
+
     private void updateHomepageUI() {
         final boolean newTwoPaneState = ActivityEmbeddingUtils.isAlreadyEmbedded(this);
         if (mIsTwoPane != newTwoPaneState) {
             mIsTwoPane = newTwoPaneState;
             updateHomepageBackground();
+            updateSearchBarFadeColor();
         }
         updateSplitLayout();
     }

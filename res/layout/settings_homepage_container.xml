@@ -75,6 +75,13 @@
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 
+    <View
+        android:id="@+id/search_bar_fade"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_gravity="bottom"
+        android:importantForAccessibility="no" />
+
     <com.google.android.material.appbar.AppBarLayout
         android:id="@+id/app_bar"
         android:layout_width="match_parent"
@@ -99,8 +106,8 @@
             android:clipToPadding="false"
             android:paddingTop="@dimen/settingslib_expressive_space_extrasmall4"
             android:paddingBottom="@dimen/search_bar_floating_bottom_margin"
-            android:paddingStart="?android:attr/listPreferredItemPaddingStart"
-            android:paddingEnd="?android:attr/listPreferredItemPaddingEnd"
+            android:paddingStart="@dimen/search_bar_floating_side_margin"
+            android:paddingEnd="@dimen/search_bar_floating_side_margin"
             android:background="@android:color/transparent">
 
             <include layout="@layout/search_bar"/>
