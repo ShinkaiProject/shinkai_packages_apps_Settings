@@ -33,6 +33,7 @@ import androidx.preference.PreferenceCategory;
 import androidx.preference.PreferenceScreen;
 
 import com.android.settings.R;
+import com.android.settings.SettingsPreferenceFragment;
 import com.android.settings.Utils;
 import com.android.settings.core.BasePreferenceController;
 import com.android.settings.deviceinfo.PhoneNumberUtil;
@@ -105,7 +106,9 @@ public class ImeiInfoPreferenceController extends BasePreferenceController {
         screen.removePreference(preference);
         preference.setVisible(false);
 
-        if (Flags.catalystMyDeviceInfoPrefScreen()) {
+        if (Flags.catalystMyDeviceInfoPrefScreen()
+                && mFragment instanceof SettingsPreferenceFragment
+                && ((SettingsPreferenceFragment) mFragment).isCatalystEnabled()) {
             return;
         }
 
