@@ -443,30 +443,54 @@ public class SettingsHomepageActivity extends FragmentActivity implements
         final View searchBarContainer = findViewById(R.id.app_bar_container);
         final int floatingBottomMargin = getResources().getDimensionPixelSize(
                 R.dimen.search_bar_floating_bottom_margin);
+        final boolean isTopMode =
+                mSearchBarController != null && mSearchBarController.isTopMode();
         if (searchBarContainer != null) {
-            final int targetBottomPadding = floatingBottomMargin + mSystemBarBottomInset;
-            if (searchBarContainer.getPaddingBottom() != targetBottomPadding) {
+            final int targetTopPadding = isTopMode
+                    ? mSystemBarTopInset + getResources().getDimensionPixelSize(
+                            com.android.settingslib.widget.theme
+                                    .R.dimen.settingslib_expressive_space_small1)
+                    : getResources().getDimensionPixelSize(
+                            com.android.settingslib.widget.theme
+                                    .R.dimen.settingslib_expressive_space_extrasmall4);
+            final int targetBottomPadding = isTopMode
+                    ? 0
+                    : floatingBottomMargin + mSystemBarBottomInset;
+            if (searchBarContainer.getPaddingTop() != targetTopPadding
+                    || searchBarContainer.getPaddingBottom() != targetBottomPadding) {
                 searchBarContainer.setPadding(
                         searchBarContainer.getPaddingLeft(),
-                        searchBarContainer.getPaddingTop(),
+                        targetTopPadding,
                         searchBarContainer.getPaddingRight(),
                         targetBottomPadding);
             }
         }
 
+        if (mSearchBarController != null) {
+            mSearchBarController.updateSystemInsets(mSystemBarTopInset, mSystemBarBottomInset);
+        }
+
         final View scrollableContainer = findViewById(R.id.main_content_scrollable_container);
         if (scrollableContainer != null) {
-            final int topPadding = getResources().getDimensionPixelSize(
-                    R.dimen.search_bar_container_top_padding) + mSystemBarTopInset;
-            final int searchBarHeight = searchBarContainer != null
-                    && searchBarContainer.getHeight() > 0
-                    ? searchBarContainer.getHeight()
-                    : getResources().getDimensionPixelSize(
-                            R.dimen.search_bar_floating_min_height)
-                            + floatingBottomMargin
-                            + mSystemBarBottomInset;
-            final int bottomPadding = searchBarHeight + getResources().getDimensionPixelSize(
-                    R.dimen.search_bar_floating_content_clearance);
+            final int topPadding;
+            final int bottomPadding;
+            if (isTopMode) {
+                topPadding = mSearchBarController.getTopExpandedContentPadding();
+                bottomPadding = mSystemBarBottomInset + getResources().getDimensionPixelSize(
+                        R.dimen.search_bar_floating_content_clearance);
+            } else {
+                topPadding = getResources().getDimensionPixelSize(
+                        R.dimen.search_bar_container_top_padding) + mSystemBarTopInset;
+                final int searchBarHeight = searchBarContainer != null
+                        && searchBarContainer.getHeight() > 0
+                        ? searchBarContainer.getHeight()
+                        : getResources().getDimensionPixelSize(
+                                R.dimen.search_bar_floating_min_height)
+                                + floatingBottomMargin
+                                + mSystemBarBottomInset;
+                bottomPadding = searchBarHeight + getResources().getDimensionPixelSize(
+                        R.dimen.search_bar_floating_content_clearance);
+            }
             if (scrollableContainer.getPaddingTop() != topPadding
                     || scrollableContainer.getPaddingBottom() != bottomPadding) {
                 scrollableContainer.setPadding(
@@ -488,9 +512,15 @@ public class SettingsHomepageActivity extends FragmentActivity implements
     private void initFloatingSearchBar() {
         mSearchBarController = new FloatingSearchBarController(
                 findViewById(R.id.main_content_scrollable_container),
+                findViewById(R.id.app_bar),
                 findViewById(R.id.app_bar_container),
-                findViewById(R.id.search_bar_fade));
+                findViewById(R.id.homepage_title),
+                findViewById(R.id.homepage_top_pinned_title),
+                findViewById(R.id.search_bar_top_fade),
+                findViewById(R.id.search_bar_fade),
+                this::updateHomepageSearchBarInsets);
         updateSearchBarFadeColor();
+        updateHomepageSearchBarInsets();
     }
 
     private void updateSearchBarFadeColor() {

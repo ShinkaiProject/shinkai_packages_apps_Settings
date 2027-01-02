@@ -76,6 +76,21 @@
     </androidx.core.widget.NestedScrollView>
 
     <View
+        android:id="@+id/search_bar_top_fade"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_gravity="top"
+        android:importantForAccessibility="no" />
+
+    <TextView
+        android:id="@+id/homepage_top_pinned_title"
+        style="@style/HomepageTitleText"
+        android:layout_gravity="top|start"
+        android:layout_marginBottom="0dp"
+        android:text="@string/settings_label"
+        android:visibility="gone" />
+
+    <View
         android:id="@+id/search_bar_fade"
         android:layout_width="match_parent"
         android:layout_height="0dp"

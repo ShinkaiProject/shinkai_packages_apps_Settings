@@ -621,6 +621,7 @@
         <item name="android:layout_marginBottom">@dimen/homepage_title_margin_bottom</item>
         <item name="android:layout_marginHorizontal">@dimen/homepage_title_margin_horizontal</item>
         <item name="android:textColor">@color/settingslib_materialColorOnSurface</item>
+        <item name="android:fontFamily">sans-serif</item>
     </style>
 
     <style name="SearchBarStyle_v2">

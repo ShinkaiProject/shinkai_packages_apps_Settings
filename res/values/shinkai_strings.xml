@@ -191,4 +191,9 @@
     <string name="blur_surfaces_category">Surfaces</string>
     <string name="blur_on_more_surfaces_title">Expanded blur</string>
     <string name="blur_on_more_surfaces_summary">Apply blur to volume panel, power menu, and bottom sheets</string>
+
+    <!-- Homepage search bar position -->
+    <string name="search_bar_position_title">Search bar position</string>
+    <string name="search_bar_position_top">Top</string>
+    <string name="search_bar_position_bottom">Bottom</string>
 </resources>
