@@ -518,9 +518,9 @@ public class SettingsHomepageActivity extends FragmentActivity implements
                 findViewById(R.id.homepage_top_pinned_title),
                 findViewById(R.id.search_bar_top_fade),
                 findViewById(R.id.search_bar_fade),
-                this::updateHomepageSearchBarInsets);
+                this::updateFloatingSearchBarInsets);
         updateSearchBarFadeColor();
-        updateHomepageSearchBarInsets();
+        updateFloatingSearchBarInsets();
     }
 
     private void updateSearchBarFadeColor() {

@@ -119,6 +119,14 @@ class FloatingSearchBarController {
 
         mScrollView.setOnScrollChangeListener(
                 (NestedScrollView.OnScrollChangeListener) (v, x, y, oldX, oldY) -> {
+                    if (isTopMode()) {
+                        if (y <= 2) {
+                            setCollapsed(false);
+                        } else if (y > mScrollThreshold) {
+                            setCollapsed(true);
+                        }
+                        return;
+                    }
                     final int dy = y - oldY;
                     if ((dy > 0) != (mScrolled > 0)) {
                         mScrolled = 0;
@@ -383,11 +391,17 @@ class FloatingSearchBarController {
     private void showPositionPopup() {
         final View popupView = LayoutInflater.from(mContext)
                 .inflate(R.layout.search_bar_position_popup, null);
+        final View arrowTop = popupView.findViewById(R.id.search_bar_popup_arrow_top);
+        final View arrowBottom = popupView.findViewById(R.id.search_bar_popup_arrow_bottom);
         final RadioButton topRadio = popupView.findViewById(R.id.search_bar_position_top_radio);
         final RadioButton bottomRadio =
                 popupView.findViewById(R.id.search_bar_position_bottom_radio);
         topRadio.setChecked(mPosition == POSITION_TOP);
         bottomRadio.setChecked(mPosition == POSITION_BOTTOM);
+
+        final boolean topMode = isTopMode();
+        arrowTop.setVisibility(topMode ? View.VISIBLE : View.GONE);
+        arrowBottom.setVisibility(topMode ? View.GONE : View.VISIBLE);
 
         final PopupWindow popup = new PopupWindow(
                 popupView,
@@ -396,7 +410,7 @@ class FloatingSearchBarController {
                 true);
         popup.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
         popup.setOutsideTouchable(true);
-        popup.setElevation(12f);
+        popup.setElevation(0f);
 
         popupView.findViewById(R.id.search_bar_position_top_row).setOnClickListener(v -> {
             popup.dismiss();
@@ -412,14 +426,33 @@ class FloatingSearchBarController {
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
         final int popupW = popupView.getMeasuredWidth();
         final int popupH = popupView.getMeasuredHeight();
-        final int gap = (int) (8f * mContext.getResources().getDisplayMetrics().density);
-        final int xOff = (mCard.getWidth() - popupW) / 2;
+        final float density = mContext.getResources().getDisplayMetrics().density;
+        final int gap = (int) (4f * density);
+        final int screenW = mContext.getResources().getDisplayMetrics().widthPixels;
+        final int edgeMargin = (int) (12f * density);
 
-        if (isTopMode()) {
-            popup.showAsDropDown(mCard, xOff, gap);
-        } else {
-            popup.showAsDropDown(mCard, xOff, -(mCard.getHeight() + popupH + gap));
-        }
+        final int[] cardLoc = new int[2];
+        mCard.getLocationOnScreen(cardLoc);
+        final int cardCenterX = cardLoc[0] + mCard.getWidth() / 2;
+        final int desiredPopupX = Math.max(
+                edgeMargin,
+                Math.min(cardCenterX - popupW / 2, screenW - popupW - edgeMargin));
+
+        // Keep the speech-bubble tail pointing directly at the search bar center
+        // even when collapsed near the right edge.
+        final View activeArrow = topMode ? arrowTop : arrowBottom;
+        final float maxArrowShift = (popupW / 2f) - (28f * density);
+        final float arrowShift = Math.max(
+                -maxArrowShift,
+                Math.min(cardCenterX - (desiredPopupX + popupW / 2f), maxArrowShift));
+        activeArrow.setTranslationX(arrowShift);
+
+        popup.setWidth(popupW);
+        popup.setHeight(popupH);
+        final int desiredPopupY = topMode
+                ? cardLoc[1] + mCard.getHeight() + gap
+                : cardLoc[1] - popupH - gap;
+        popup.showAtLocation(mCard, Gravity.NO_GRAVITY, desiredPopupX, desiredPopupY);
     }
 
     private void setPosition(int newPosition) {
