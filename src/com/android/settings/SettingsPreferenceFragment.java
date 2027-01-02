@@ -57,6 +57,7 @@ import com.android.settings.restriction.UserRestrictionBindingHelper;
 import com.android.settings.support.actionbar.HelpResourceProvider;
 import com.android.settings.widget.HighlightablePreferenceGroupAdapter;
 import com.android.settings.widget.LoadingViewController;
+import com.android.settings.widget.ScrollEdgeHapticHelper;
 import com.android.settings.widget.SingleFocusScrollLinearLayoutManager;
 import com.android.settingslib.CustomDialogPreferenceCompat;
 import com.android.settingslib.CustomEditTextPreferenceCompat;
@@ -182,6 +183,7 @@ public abstract class SettingsPreferenceFragment extends InstrumentedPreferenceF
         RecyclerView recyclerView =
                 super.onCreateRecyclerView(inflater, parent, savedInstanceState);
         recyclerView.setFocusable(false);
+        ScrollEdgeHapticHelper.attach(recyclerView);
         boolean isFreeform =
                 (getResources().getConfiguration().windowConfiguration.getWindowingMode()
                         == WindowConfiguration.WINDOWING_MODE_FREEFORM);

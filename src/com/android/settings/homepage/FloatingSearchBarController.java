@@ -29,6 +29,7 @@ import androidx.core.graphics.ColorUtils;
 import androidx.core.widget.NestedScrollView;
 
 import com.android.settings.R;
+import com.android.settings.widget.ScrollEdgeHapticHelper;
 
 /**
  * Manages homepage search bar position (Top / Bottom), scroll collapse animations for both modes,
@@ -68,6 +69,8 @@ class FloatingSearchBarController {
     private boolean mCollapsed;
     private float mTopCollapseProgress;
     private int mScrolled;
+    private final ScrollEdgeHapticHelper.NestedScrollEdgeTracker mScrollEdgeTracker =
+            new ScrollEdgeHapticHelper.NestedScrollEdgeTracker();
     private int mPosition;
     private int mTopInset;
     private int mBottomInset;
@@ -119,6 +122,7 @@ class FloatingSearchBarController {
 
         mScrollView.setOnScrollChangeListener(
                 (NestedScrollView.OnScrollChangeListener) (v, x, y, oldX, oldY) -> {
+                    mScrollEdgeTracker.onScrollChange(v, y, oldY);
                     if (isTopMode()) {
                         if (y <= 2) {
                             setCollapsed(false);
